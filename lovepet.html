@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOVEPET ❤️ Mobile WebApp Prototype with Gemini AI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Prompt for Thai UI -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- html2canvas for card downloads -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #0f172a;
+        }
+        /* Mobile Frame Emulator */
+        .phone-frame {
+            max-width: 430px;
+            min-height: 844px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        @keyframes scan {
+            0% { top: 0%; opacity: 0.8; }
+            50% { top: 100%; opacity: 0.8; }
+            100% { top: 0%; opacity: 0.8; }
+        }
+        .scanning-line {
+            animation: scan 2s infinite linear;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen py-6 bg-slate-950">
+
+    <!-- Vue App Main Container -->
+    <div id="app" class="phone-frame w-full bg-slate-50 relative flex flex-col overflow-hidden rounded-[40px] border-8 border-slate-800">
+        
+        <!-- Status Bar -->
+        <div class="bg-white px-6 pt-3 pb-2 flex justify-between items-center text-xs text-slate-800 font-bold z-20">
+            <div>16:45</div>
+            <div class="w-28 h-4 bg-black rounded-full mx-auto -mt-1 hidden sm:block"></div>
+            <div class="flex items-center space-x-1">
+                <i class="fas fa-signal"></i>
+                <i class="fas fa-wifi"></i>
+                <i class="fas fa-battery-full text-green-500"></i>
+            </div>
+        </div>
+
+        <!-- App Header (สะอาดตา ไม่มีแผงเลือกตัวน้องรบกวนสายตาอีกต่อไป) -->
+        <header class="bg-white border-b border-slate-100 px-4 py-3 flex justify-between items-center z-10 shrink-0">
+            <div class="flex items-center space-x-2">
+                <div class="bg-rose-500 text-white p-2 rounded-xl text-center flex items-center justify-center w-8 h-8">
+                    <i class="fas fa-heart text-xs"></i>
+                </div>
+                <span class="font-extrabold text-lg text-slate-800 tracking-wide">LOVEPET</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                <!-- Notifications Bell with unread counter -->
+                <button @click="showNotificationLog = !showNotificationLog" class="relative text-slate-500 hover:text-rose-500 p-1">
+                    <i class="fas fa-bell text-lg"></i>
+                    <span v-if="activeRemindersCount > 0" class="absolute top-0 right-0 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white"></span>
+                </button>
+                <div class="w-8 h-8 rounded-full bg-rose-200 border-2 border-rose-400 overflow-hidden">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=100" alt="Owner Profile" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </header>
+
+        <!-- In-App Notification Overlay Log -->
+        <div v-show="showNotificationLog" class="absolute top-14 left-4 right-4 bg-white border border-slate-100 shadow-xl rounded-2xl p-3 z-50 text-left transition duration-300">
+            <div class="flex justify-between items-center border-b pb-1.5 mb-2">
+                <span class="text-xs font-bold text-slate-800"><i class="fas fa-bell text-rose-500 mr-1"></i> รายการแจ้งเตือนสำคัญ</span>
+                <button @click="showNotificationLog = false" class="text-slate-400 text-xs">ปิด</button>
+            </div>
+            <div class="space-y-2 max-h-48 overflow-y-auto">
+                <div v-for="rem in reminders" :key="rem.id" class="text-[11px] p-2 bg-slate-50 rounded-lg flex items-start gap-2">
+                    <i class="fas text-amber-500 mt-0.5" :class="rem.icon"></i>
+                    <div>
+                        <span class="font-bold block text-slate-700">{{ rem.title }}</span>
+                        <span class="text-slate-400 text-[10px]">กำหนดถัดไป: {{ formatDate(rem.due_date) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Elegant Toast Alerts -->
+        <div v-if="toast.show" class="absolute top-16 left-6 right-6 bg-slate-900 text-white p-3 rounded-2xl shadow-2xl z-50 flex items-center justify-between text-xs animate-bounce-short">
+            <div class="flex items-center space-x-2">
+                <i class="fas text-emerald-400" :class="toast.type === 'success' ? 'fa-check-circle' : 'fa-info-circle'"></i>
+                <span class="font-medium text-slate-200">{{ toast.message }}</span>
+            </div>
+            <button @click="toast.show = false" class="text-slate-400 hover:text-white ml-2">✕</button>
+        </div>
+
+        <!-- Main Dynamic Screens Area -->
+        <main class="flex-1 overflow-y-auto pb-24 px-4 pt-3">
+            
+            <!-- SCREEN 1: Home & ID Card Stack Wallet -->
+            <div v-show="currentTab === 'idcard'" class="space-y-5 animate-fade-in">
+                <div class="bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl p-4 shadow-md text-left flex justify-between items-center">
+                    <div>
+                        <h2 class="font-bold text-lg">คลังบัตรประจำตัวสี่ขา ❤️</h2>
+                        <p class="text-[11px] text-rose-100 mt-1">
+                            รวมบัตรสมาชิกสี่ขาประจำบ้าน (ทั้งหมด {{ pets.length }} ตัว)
+                        </p>
+                    </div>
+                    <!-- ย้ายฟังก์ชันปุ่มเพิ่มมาอยู่เฉพาะหน้านี้หน้ารวมบัตร -->
+                    <button @click="showAddPetModal = true" class="bg-white text-rose-500 font-bold text-xs px-3 py-2 rounded-xl shadow-sm hover:bg-rose-50 transition shrink-0 flex items-center gap-1">
+                        <i class="fas fa-plus-circle"></i> เพิ่มตัวใหม่
+                    </button>
+                </div>
+
+                <!-- วนลูปบัตรประจำตัวของสัตว์เลี้ยงทุกตัว ต่อกันลงมา -->
+                <div v-for="p in pets" :key="p.id" class="bg-white p-3 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+                    
+                    <!-- ส่วนหัวการจัดการบัตรแสดงว่าตัวนี้แอคทีฟอยู่หรือไม่ -->
+                    <div class="flex justify-between items-center px-1">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" :class="activePetId === p.id ? 'bg-rose-500 animate-pulse' : 'bg-slate-300'"></span>
+                            <span class="text-xs font-bold text-slate-700">
+                                {{ p.name }} 
+                                <span v-if="activePetId === p.id" class="text-[10px] text-rose-500 bg-rose-50 px-1.5 py-0.5 rounded-md font-medium ml-1">กำลังใช้งานหลัก</span>
+                            </span>
+                        </div>
+                        <!-- ย้ายแถบสลับในรูปแนบมาป้อนคำสั่งสลับการใช้งานหลักได้ที่นี่รวดเร็ว -->
+                        <button v-if="activePetId !== p.id" @click="setActivePet(p)" class="text-[10px] text-slate-500 hover:text-rose-500 font-bold border border-slate-200 rounded-lg px-2 py-0.5 transition bg-slate-50 shadow-xxs">
+                            สลับเลือกใช้โปรไฟล์น้องตัวนี้ 🐾
+                        </button>
+                    </div>
+
+                    <!-- ตัวโครงสร้างการ์ดของแต่ละตัว -->
+                    <div :id="'petIdCard-' + p.id" class="relative w-full aspect-[1.58/1] rounded-2xl overflow-hidden shadow-md p-3 flex flex-col justify-between transition-all" :class="getPetThemeClass(p.theme)">
+                        
+                        <!-- Header การ์ด -->
+                        <div class="flex justify-between items-start z-10">
+                            <div class="flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-xs">
+                                    <i class="fas fa-paw text-xs" :class="getPetThemeText(p.theme)"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-[9px] font-extrabold uppercase tracking-wide m-0 leading-none" :class="getPetThemeHeader(p.theme)">PET IDENTIFICATION CARD</h3>
+                                    <span class="text-[7px] opacity-75 font-semibold" :class="getPetThemeSubtext(p.theme)">LOVEPET THAILAND REGISTRATION</span>
+                                </div>
+                            </div>
+                            <!-- เลขบัตร Gen อัตโนมัติ -->
+                            <div class="text-[8px] font-mono px-2 py-0.5 rounded-full bg-black/10 backdrop-blur-xs text-right" :class="getPetThemeText(p.theme)">
+                                ID: {{ getComputedRegCode(p) }}
+                            </div>
+                        </div>
+
+                        <!-- ส่วนกลางการ์ด: ข้อมูลและรูปภาพ -->
+                        <div class="grid grid-cols-12 gap-3 items-center z-10 flex-1 my-1">
+                            
+                            <!-- รูปถ่ายสัตว์เลี้ยงหน้าตรง -->
+                            <div class="col-span-4 flex justify-center">
+                                <div class="w-20 h-20 rounded-xl border-2 border-white/80 overflow-hidden bg-slate-200 shadow-inner relative">
+                                    <img :src="p.photo || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&q=80&w=150'" alt="Pet" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/100x100?text=Pet'">
+                                </div>
+                            </div>
+
+                            <!-- ข้อมูลสัตว์เลี้ยง -->
+                            <div class="col-span-8 space-y-1 text-left">
+                                <div>
+                                    <span class="text-[7px] block opacity-75 font-bold uppercase" :class="getPetThemeSubtext(p.theme)">ชื่อน้อง (Name)</span>
+                                    <span class="text-xs font-extrabold leading-none block" :class="getPetThemeText(p.theme)">{{ p.name || 'ยังไม่ระบุชื่อ' }}</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-1">
+                                    <div>
+                                        <span class="text-[7px] block opacity-75 font-bold uppercase" :class="getPetThemeSubtext(p.theme)">สายพันธุ์ (Breed)</span>
+                                        <span class="text-[9px] font-bold truncate block" :class="getPetThemeText(p.theme)">{{ p.breed || 'ไทยผสม' }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[7px] block opacity-75 font-bold uppercase" :class="getPetThemeSubtext(p.theme)">เพศ (Sex)</span>
+                                        <span class="text-[9px] font-bold block" :class="getPetThemeText(p.theme)">{{ p.gender }}</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="grid grid-cols-2 gap-1">
+                                    <div>
+                                        <span class="text-[7px] block opacity-75 font-bold uppercase" :class="getPetThemeSubtext(p.theme)">วันเกิด (D.O.B.)</span>
+                                        <span class="text-[8px] font-bold block" :class="getPetThemeText(p.theme)">{{ formatDate(p.dob) }}</span>
+                                    </div>
+                                    <div>
+                                        <!-- อัปเดตแสดงข้อมูล อายุจริง ของสัตว์เลี้ยง แทนอายุเทียบคน -->
+                                        <span class="text-[7px] block opacity-75 font-bold uppercase" :class="getPetThemeSubtext(p.theme)">อายุจริง (Age)</span>
+                                        <span class="text-[8px] font-bold block truncate" :class="getPetThemeText(p.theme)">{{ getActualAgeText(p) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ส่วนล่างการ์ด: QR Code & ข้อมูลติดต่อ -->
+                        <div class="flex justify-between items-end border-t border-white/20 pt-1.5 z-10">
+                            <div class="space-y-0.5 text-left">
+                                <span class="text-[6px] block opacity-75 font-semibold" :class="getPetThemeSubtext(p.theme)">ผู้ปกครอง (Parent)</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[8px] font-bold" :class="getPetThemeText(p.theme)">{{ p.parent || 'ผู้ปกครองใจดี' }}</span>
+                                    <span class="text-[8px] font-mono font-semibold" :class="getPetThemeText(p.theme)"><i class="fas fa-phone text-[6px]"></i> {{ p.phone || '089-XXX-XXXX' }}</span>
+                                </div>
+                            </div>
+                            
+                            <!-- QR Code จำลองเพื่อการสแกนหาสัตว์หาย -->
+                            <div class="bg-white p-0.5 rounded shadow-xs flex items-center justify-center">
+                                <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=36x36&data=' + encodeURIComponent('https://lovepet.example.com/profile/' + getComputedRegCode(p))" alt="Profile QR Code" class="w-9 h-9">
+                            </div>
+                        </div>
+
+                        <!-- ลายตกแต่งโฮโลแกรมพื้นหลัง -->
+                        <div v-if="p.theme === 'pink'" class="absolute -right-4 -bottom-4 text-pink-200/20 text-8xl pointer-events-none"><i class="fas fa-heart"></i></div>
+                        <div v-if="p.theme === 'blue'" class="absolute -right-4 -bottom-4 text-sky-200/20 text-8xl pointer-events-none"><i class="fas fa-cloud"></i></div>
+                        <div v-if="p.theme === 'green'" class="absolute -right-4 -bottom-4 text-emerald-200/20 text-8xl pointer-events-none"><i class="fas fa-seedling"></i></div>
+                        <div v-if="p.theme === 'orange'" class="absolute -right-4 -bottom-4 text-amber-200/20 text-8xl pointer-events-none"><i class="fas fa-sun"></i></div>
+                    </div>
+
+                    <!-- ปุ่มฟังก์ชันควบคุมสำหรับบัตรใบนี้ -->
+                    <div class="w-full grid grid-cols-2 gap-2 pt-1">
+                        <button @click="downloadCard(p)" class="bg-slate-800 hover:bg-slate-900 text-white py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm">
+                            <i class="fas fa-download"></i> ดาวน์โหลดบัตร PNG
+                        </button>
+                        <button @click="openEditPetModal(p)" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-100 py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm">
+                            <i class="fas fa-edit"></i> แก้ไขข้อมูลน้อง
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN 2: Health & Medical Records -->
+            <div v-show="currentTab === 'health'" class="space-y-4 animate-fade-in">
+                <!-- ข้อมูลโปรไฟล์หลักปัจจุบันที่เลือกจัดการอยู่ (ปรับเพิ่มปุ่มสลับโปรไฟล์ในหน้านี้) -->
+                <div class="bg-slate-800 text-white p-3 rounded-2xl flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                        <div class="w-6 h-6 rounded-full overflow-hidden bg-slate-100 border border-slate-600">
+                            <img :src="activePet.photo || 'https://placehold.co/100x100?text=Pet'" class="w-full h-full object-cover">
+                        </div>
+                        <span class="font-bold">สุขภาพของ:</span>
+                    </div>
+                    <!-- เพิ่มปุ่มสลับโปรไฟล์แบบ Dropdown สีสะอาดตา -->
+                    <div class="flex items-center gap-1">
+                        <select v-model="activePetId" class="bg-slate-700 text-white text-xs font-bold py-1 px-2 rounded-lg border border-slate-600 outline-none cursor-pointer focus:ring-1 focus:ring-rose-400">
+                            <option v-for="p in pets" :key="p.id" :value="p.id">{{ p.name }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-2xl p-4 shadow-md text-left">
+                    <h2 class="font-bold text-lg">แฟ้มประวัติของ {{ activePet.name }} 🩺</h2>
+                    <p class="text-xs text-blue-100 mt-1">เก็บบันทึกประวัติการฉีดวัคซีน อาการป่วยเฉียบพลัน ประวัติการแพ้ยา และตารางยากินยาหยดแยกเป็นรายตัว</p>
+                </div>
+
+                <!-- กล่องแจ้งเตือนการแพ้ยา / แพ้อาหาร -->
+                <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3 text-left">
+                    <div class="flex items-center space-x-2 text-rose-700 font-bold text-xs mb-1">
+                        <i class="fas fa-exclamation-circle text-sm animate-pulse"></i>
+                        <span>ข้อควรระวังการแพ้ของ {{ activePet.name }}</span>
+                    </div>
+                    <ul class="list-disc list-inside text-xs text-slate-700 space-y-1">
+                        <li v-if="activePetId === 'pet-1'">มีประวัติแพ้ **วัคซีนรวมสุนัข** บางชนิด (ส่งผลให้ตาบวมหลังฉีด)</li>
+                        <li v-if="activePetId === 'pet-1'">แพ้อาหารประเภท: **ปลาทูน่า / โปรตีนนมวัว** (มีอาการผื่นคัน)</li>
+                        <li v-if="activePetId === 'pet-2'">แพ้ยาประเภท: **Ivermectin** ป้องกันเห็บหมัดชนิดรุนแรง (ใช้ยาหยดหูแทน)</li>
+                        <li v-if="activePetId !== 'pet-1' && activePetId !== 'pet-2'">ยังไม่พบประวัติการแพ้ยาหรืออาหารของน้องตัวนี้</li>
+                    </ul>
+                </div>
+
+                <!-- ตัวเลือก Sub-menu ของสุขภาพ -->
+                <div class="bg-white p-2 rounded-2xl border border-slate-100 shadow-sm flex justify-around">
+                    <button @click="healthSubTab = 'vaccine'" :class="{'bg-indigo-50 text-indigo-600 font-bold': healthSubTab === 'vaccine'}" class="py-1.5 px-3 rounded-xl text-xs transition">วัคซีน & ยาหยด</button>
+                    <button @click="healthSubTab = 'history'" :class="{'bg-indigo-50 text-indigo-600 font-bold': healthSubTab === 'history'}" class="py-1.5 px-3 rounded-xl text-xs transition">ประวัติรักษา</button>
+                    <button @click="healthSubTab = 'add'" :class="{'bg-indigo-50 text-indigo-600 font-bold': healthSubTab === 'add'}" class="py-1.5 px-3 rounded-xl text-xs transition text-rose-500"><i class="fas fa-plus"></i> บันทึกใหม่</button>
+                </div>
+
+                <!-- 1) รายการประวัติวัคซีนและยาป้องกัน -->
+                <div v-show="healthSubTab === 'vaccine'" class="space-y-2 text-left">
+                    <div v-for="item in activePet.healthRecords.vaccines" :key="item.id" class="bg-white p-3 rounded-2xl border border-slate-100 shadow-xs flex justify-between items-center">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-xs text-slate-800">{{ item.name }}</span>
+                                <span v-if="isDateOverdue(item.nextDate)" class="bg-rose-100 text-rose-700 text-[8px] font-bold px-1.5 py-0.5 rounded">ถึงกำหนดนัด</span>
+                                <span v-else class="bg-emerald-100 text-emerald-700 text-[8px] font-bold px-1.5 py-0.5 rounded">คุ้มกันดีอยู่</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400">วันที่ได้รับล่าสุด: {{ formatDate(item.date) }}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-slate-500 block">นัดหมายครั้งถัดไป</span>
+                            <span class="text-xs font-bold text-indigo-600">{{ formatDate(item.nextDate) }}</span>
+                        </div>
+                    </div>
+                    <div v-if="activePet.healthRecords.vaccines.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white rounded-2xl border">
+                        ยังไม่มีประวัติการฉีดวัคซีน
+                    </div>
+                </div>
+
+                <!-- 2) ประวัติอาการเจ็บป่วยและการรักษาตัว -->
+                <div v-show="healthSubTab === 'history'" class="space-y-2 text-left">
+                    <div v-for="item in activePet.healthRecords.treatments" :key="item.id" class="bg-white p-3 rounded-2xl border border-slate-100 shadow-xs">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="font-bold text-xs text-slate-800">{{ item.title }}</span>
+                            <span class="text-[9px] text-slate-400 font-mono">{{ formatDate(item.date) }}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 mb-1.5">{{ item.desc }}</p>
+                        <div class="flex justify-between items-center text-[10px] text-slate-400 border-t pt-1.5">
+                            <span><i class="fas fa-stethoscope text-slate-300"></i> หมอผู้รักษา: {{ item.vet }}</span>
+                            <span class="bg-indigo-50 text-indigo-600 font-bold px-1.5 py-0.5 rounded">{{ item.clinic }}</span>
+                        </div>
+                    </div>
+                    <div v-if="activePet.healthRecords.treatments.length === 0" class="text-center py-6 text-slate-400 text-xs bg-white rounded-2xl border">
+                        ยังไม่มีประวัติการรักษาเจ็บป่วย
+                    </div>
+                </div>
+
+                <!-- 3) ฟอร์มเพิ่มบันทึกสุขภาพ -->
+                <div v-show="healthSubTab === 'add'" class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-left space-y-3">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="fas fa-plus-circle text-indigo-500 mr-1"></i> เพิ่มบันทึกสุขภาพให้ {{ activePet.name }}</h3>
+                    
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">เลือกหมวดหมู่ข้อมูล:</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button @click="newRecordType = 'vaccine'" :class="{'bg-slate-800 text-white': newRecordType === 'vaccine', 'border text-slate-600': newRecordType !== 'vaccine'}" class="p-2 rounded-xl text-xs font-semibold">วัคซีน / ป้องกัน</button>
+                            <button @click="newRecordType = 'treatment'" :class="{'bg-slate-800 text-white': newRecordType === 'treatment', 'border text-slate-600': newRecordType !== 'treatment'}" class="p-2 rounded-xl text-xs font-semibold">การรักษา / อาการ</button>
+                        </div>
+                    </div>
+
+                    <!-- ฟอร์มสำหรับวัคซีน -->
+                    <div v-if="newRecordType === 'vaccine'" class="space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">ชื่อวัคซีน / ชนิดยาหยด</label>
+                            <input type="text" v-model="newRecord.vaccineName" placeholder="เช่น วัคซีนรวม 5 โรค, ยาหยดหลังหู Frontline" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">วันที่ฉีด/หยด</label>
+                                <input type="date" v-model="newRecord.vaccineDate" class="w-full text-xs border rounded-lg p-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">วันนัดเข็มถัดไป</label>
+                                <input type="date" v-model="newRecord.vaccineNextDate" class="w-full text-xs border rounded-lg p-2 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ฟอร์มสำหรับการรักษา -->
+                    <div v-if="newRecordType === 'treatment'" class="space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">อาการเจ็บป่วย / รายการตรวจรักษา</label>
+                            <input type="text" v-model="newRecord.treatTitle" placeholder="เช่น ท้องเสียรุนแรง, ขูดหินปูนฟัน" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">รายละเอียดอาการ/คำสั่งยา</label>
+                            <textarea v-model="newRecord.treatDesc" placeholder="คุณหมอสั่งยางดเล่นแรงๆ 3 วัน" class="w-full text-xs border rounded-lg p-2 outline-none h-16"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">วันที่ตรวจ</label>
+                                <input type="date" v-model="newRecord.treatDate" class="w-full text-xs border rounded-lg p-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">คลินิก / รพ.สัตว์</label>
+                                <input type="text" v-model="newRecord.treatClinic" placeholder="เช่น รพ.สัตว์ตลิ่งชัน" class="w-full text-xs border rounded-lg p-2 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button @click="saveHealthRecord" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1">
+                        <i class="fas fa-save"></i> บันทึกข้อมูลประวัติ
+                    </button>
+                </div>
+            </div>
+
+            <!-- NEW SCREEN SEQUENCE: Expenses moved before Symptom Checker -->
+            <!-- SCREEN 3: Expense Tracker (คำนวณรายจ่ายรวมของบ้านร่วมศูนย์) -->
+            <div v-show="currentTab === 'expenses'" class="space-y-4 animate-fade-in">
+                <div class="bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md text-left">
+                    <h2 class="font-bold text-lg">จัดการรายจ่ายรวมของบ้าน 💸</h2>
+                    <p class="text-xs text-emerald-100 mt-1">คุมบัญชีและวิเคราะห์รายจ่ายสะสมทั้งหมด เพื่อการวางแผนการเงินของสมาชิกสัตว์เลี้ยงทุกตัวร่วมกันอย่างเป็นระบบ</p>
+                </div>
+
+                <!-- การ์ดยอดสรุปรวมกองกลางของเดือนนี้ -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-left">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xxs font-bold text-slate-400 uppercase tracking-wider">ค่าใช้จ่ายสะสมเด็กๆ ทุกตัวเดือนนี้</span>
+                        <span class="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">คำนวณรวมทุกตัว</span>
+                    </div>
+                    <div class="text-2xl font-extrabold text-slate-800">฿ {{ formatMoney(totalExpenses) }}</div>
+
+                    <!-- Visual Segmented Progress Bar -->
+                    <div class="mt-3 space-y-2 border-t pt-3">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>การแบ่งสัดส่วนค่าใช้จ่ายภายในบ้าน</span>
+                            <span>รวมทั้งหมด: {{ expenses.length }} รายการ</span>
+                        </div>
+                        <div class="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                            <div v-for="cat in expenseCategories" :key="cat.id" :style="{ width: getCategoryPercentage(cat.id) + '%' }" :class="cat.color" class="h-full" :title="cat.name"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-x-3 gap-y-1 pt-1.5">
+                            <div v-for="cat in expenseCategories" :key="cat.id" class="flex items-center space-x-1.5 text-[10px] text-slate-600">
+                                <span class="w-2.5 h-2.5 rounded-full" :class="cat.color"></span>
+                                <span class="font-medium truncate">{{ cat.name }} ({{ getCategoryPercentage(cat.id) }}%)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Quick Receipt Scan Simulation -->
+                <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-3 text-left relative overflow-hidden">
+                    <div class="flex items-center space-x-2 text-indigo-700 font-bold text-xs mb-1">
+                        <i class="fas fa-bolt text-amber-400"></i>
+                        <span>ถ่ายรูปใบเสร็จเพื่อดึงยอดอัตโนมัติ (AI OCR)</span>
+                    </div>
+                    <p class="text-[10px] text-indigo-600/80 mb-3">ดึงค่าอาหาร ขนม หรือยาเวชภัณฑ์มาลงบัญชีรวมของบ้านได้อย่างสะดวกสบาย</p>
+                    
+                    <button @click="simulateOCR" :disabled="isOcrScanning" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-xl text-xs transition flex items-center justify-center gap-1.5 relative overflow-hidden">
+                        <i v-if="!isOcrScanning" class="fas fa-qrcode"></i>
+                        <i v-else class="fas fa-circle-notch animate-spin"></i>
+                        {{ isOcrScanning ? 'กำลังวิเคราะห์สลิป...' : 'ทดลองสแกนสลิปใบเสร็จกองกลาง' }}
+                    </button>
+
+                    <div v-if="isOcrScanning" class="absolute inset-0 bg-indigo-900/10 pointer-events-none">
+                        <div class="absolute left-0 right-0 h-1 bg-indigo-500 scanning-line shadow-[0_0_8px_rgba(99,102,241,1)]"></div>
+                    </div>
+                </div>
+
+                <!-- สมุดบันทึกรายจ่ายเพิ่มเติม -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-left">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-xs text-slate-800"><i class="fas fa-edit text-emerald-500 mr-1"></i> เพิ่มรายการรายจ่ายด่วนของครอบครัว</h3>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1">ชื่อรายการสินค้า</label>
+                            <input type="text" v-model="newExpense.desc" placeholder="เช่น ทรายแมว, ยาแก้คัน" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1">ยอดเงินชำระ (บาท) *</label>
+                            <input type="number" v-model="newExpense.amount" placeholder="500" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 mb-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1">หมวดหมู่</label>
+                            <select v-model="newExpense.category" class="w-full text-xs border rounded-lg p-2 outline-none">
+                                <option v-for="cat in expenseCategories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1">ซื้อของใคร / ตัวไหน</label>
+                            <select v-model="newExpense.petId" class="w-full text-xs border rounded-lg p-2 outline-none">
+                                <option value="all">ส่วนกลาง (ทุกตัว)</option>
+                                <option v-for="p in pets" :key="p.id" :value="p.id">{{ p.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1">วันที่ชำระ</label>
+                            <input type="date" v-model="newExpense.date" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+
+                    <button @click="addExpense" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1">
+                        <i class="fas fa-save"></i> บันทึกค่าใช้จ่าย
+                    </button>
+                </div>
+
+                <!-- รายการประวัติที่ใช้จ่ายไปล่าสุด -->
+                <div class="space-y-2 text-left">
+                    <span class="text-xs font-bold text-slate-400 block px-1">ประวัติรายการรายจ่ายครอบครัวสี่ขาทั้งหมด</span>
+                    
+                    <div v-for="exp in expenses" :key="exp.id" class="bg-white p-3 rounded-2xl border border-slate-100 shadow-xs flex justify-between items-center">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center" :class="getCategoryColorClass(exp.category)">
+                                <i class="fas" :class="getCategoryIcon(exp.category)"></i>
+                            </div>
+                            <div>
+                                <span class="font-bold text-xs text-slate-800 flex items-center gap-1.5 leading-tight">
+                                    {{ exp.desc }}
+                                    <span class="bg-slate-100 text-slate-600 text-[9px] px-1.5 py-0.5 rounded font-bold">{{ getPetName(exp.petId) }}</span>
+                                </span>
+                                <span class="text-[10px] text-slate-400">{{ formatDate(exp.date) }} · {{ getCategoryName(exp.category) }}</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-extrabold text-slate-800 block">฿ {{ formatMoney(exp.amount) }}</span>
+                            <button @click="deleteExpense(exp.id)" class="text-[10px] text-rose-500 hover:underline">ลบ</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN 4: Symptom Checker & Red Flags with Gemini AI Vet -->
+            <div v-show="currentTab === 'symptoms'" class="space-y-4 animate-fade-in">
+                <!-- ข้อมูลโปรไฟล์หลักปัจจุบันที่เลือกจัดการอยู่ (ปรับเพิ่มปุ่มสลับโปรไฟล์ในหน้านี้) -->
+                <div class="bg-slate-800 text-white p-3 rounded-2xl flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                        <div class="w-6 h-6 rounded-full overflow-hidden bg-slate-100 border border-slate-600">
+                            <img :src="activePet.photo || 'https://placehold.co/100x100?text=Pet'" class="w-full h-full object-cover">
+                        </div>
+                        <span class="font-bold">ประเมินอาการของ:</span>
+                    </div>
+                    <!-- เพิ่มปุ่มสลับโปรไฟล์แบบ Dropdown ในหน้าตรวจอาการ -->
+                    <div class="flex items-center gap-1">
+                        <select v-model="activePetId" class="bg-slate-700 text-white text-xs font-bold py-1 px-2 rounded-lg border border-slate-600 outline-none cursor-pointer focus:ring-1 focus:ring-rose-400">
+                            <option v-for="p in pets" :key="p.id" :value="p.id">{{ p.name }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-r from-amber-500 to-rose-500 text-white rounded-2xl p-4 shadow-md text-left">
+                    <h2 class="font-bold text-lg">คัดกรองอาการป่วยเบื้องต้น 🩺</h2>
+                    <p class="text-xs text-amber-50 mt-1">คลิกเลือกบริเวณที่ผิดปกติ หรือพิมพ์ขอคำปรึกษาจากห้องตรวจโรค AI ของสัตวแพทย์เพื่อปฐมพยาบาลด่วนได้ 24 ชั่วโมง</p>
+                </div>
+
+                <!-- AI Vet Consultation Box -->
+                <div class="bg-indigo-950 text-white p-4 rounded-3xl text-left space-y-3 shadow-lg border border-indigo-800">
+                    <div class="flex items-center gap-2 text-indigo-300 font-bold text-xs">
+                        <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></div>
+                        <span>💬 ปรึกษาสัตวแพทย์ AI อัจฉริยะ</span>
+                    </div>
+                    
+                    <p class="text-[11px] text-indigo-200">
+                        พิมพ์ระบุอาการผิดปกติ พฤติกรรมที่น่ากังวล หรืออุบัติเหตุของ <b>{{ activePet.name }}</b> เพื่อให้หมอ AI ช่วยวิเคราะห์ประเมินเบื้องต้น
+                    </p>
+
+                    <div class="space-y-2">
+                        <textarea 
+                            v-model="aiVetQuery" 
+                            placeholder="เช่น น้องหมากลืนก้างปลาลงไปแล้วตอนนี้พยายามขย้อน คอแดง และดูหายใจลำบาก..." 
+                            class="w-full bg-indigo-900/40 border border-indigo-700 text-xs rounded-xl p-3 text-white placeholder-indigo-400/70 outline-none focus:ring-1 focus:ring-indigo-500 h-20"
+                        ></textarea>
+                        
+                        <button 
+                            @click="askAiVet" 
+                            :disabled="isAiVetLoading"
+                            class="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold py-2 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2"
+                        >
+                            <i v-if="!isAiVetLoading" class="fas fa-wand-magic-sparkles"></i>
+                            <i v-else class="fas fa-spinner animate-spin"></i>
+                            {{ isAiVetLoading ? 'สัตวแพทย์ AI กำลังวินิจฉัยอาการ...' : 'ส่งข้อมูลให้สัตวแพทย์ AI วิเคราะห์' }}
+                        </button>
+                    </div>
+
+                    <!-- แสดงผลลัพธ์จาก Gemini AI Vet -->
+                    <div v-if="aiVetResponse" class="mt-3 bg-indigo-900/50 rounded-2xl p-3 border border-indigo-700/60 text-xs space-y-2 max-h-96 overflow-y-auto">
+                        <div class="flex justify-between items-center border-b border-indigo-800 pb-2 mb-1">
+                            <span class="font-bold text-indigo-300">📋 คำวินิจฉัยจากสัตวแพทย์ AI</span>
+                            <button @click="aiVetResponse = null" class="text-[10px] text-indigo-400 hover:text-white">ปิดห้องตรวจโรค</button>
+                        </div>
+                        <div class="prose prose-invert prose-xs text-indigo-100 text-left leading-relaxed whitespace-pre-line text-[11px]" v-html="aiVetResponse"></div>
+                    </div>
+                </div>
+
+                <!-- การเลือกอาการแบบ Tree Selector -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-left">
+                    <h3 class="font-bold text-sm text-slate-800 mb-3"><i class="fas fa-stethoscope text-rose-500 mr-1"></i> เลือกส่วนร่างกายเพื่อประเมิน</h3>
+                    
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1.5">1. เลือกบริเวณที่ตรวจพบสัญญานเตือน:</label>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button @click="selectBodyPart('head')" :class="{'bg-rose-500 text-white border-transparent': selectedPart === 'head'}" class="p-2 border rounded-xl text-xs font-bold text-slate-700 transition flex flex-col items-center gap-1">
+                                <i class="fas fa-head-side-mask"></i> ส่วนหัว/ตา/หู
+                            </button>
+                            <button @click="selectBodyPart('skin')" :class="{'bg-rose-500 text-white border-transparent': selectedPart === 'skin'}" class="p-2 border rounded-xl text-xs font-bold text-slate-700 transition flex flex-col items-center gap-1">
+                                <i class="fas fa-dog"></i> ผิวหนัง/ขน
+                            </button>
+                            <button @click="selectBodyPart('internal')" :class="{'bg-rose-500 text-white border-transparent': selectedPart === 'internal'}" class="p-2 border rounded-xl text-xs font-bold text-slate-700 transition flex flex-col items-center gap-1">
+                                <i class="fas fa-poop"></i> ขับถ่าย/อ้วก
+                            </button>
+                            <button @click="selectBodyPart('behavior')" :class="{'bg-rose-500 text-white border-transparent': selectedPart === 'behavior'}" class="p-2 border rounded-xl text-xs font-bold text-slate-700 transition flex flex-col items-center gap-1">
+                                <i class="fas fa-sad-tear"></i> พฤติกรรมซึม
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="selectedPart" class="mb-3 animate-fade-in">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1.5">2. เลือกรายละเอียดที่พบเพิ่มเติม:</label>
+                        <div class="space-y-1.5">
+                            <div v-for="symptom in symptomsList[selectedPart]" :key="symptom.name" @click="activeSymptom = symptom" :class="{'ring-2 ring-rose-500 bg-rose-50': activeSymptom && activeSymptom.name === symptom.name}" class="p-2.5 border rounded-xl text-xs text-slate-700 flex justify-between items-center cursor-pointer hover:bg-slate-50 transition">
+                                <span class="font-medium">{{ symptom.name }}</span>
+                                <span class="w-2.5 h-2.5 rounded-full" :class="getDotColor(symptom.severity)"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t pt-3 mt-2">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1.5"><i class="fas fa-camera text-indigo-500"></i> สแกนวิเคราะห์ความเสี่ยงด้วยภาพถ่าย:</label>
+                        <div class="border-2 border-dashed border-slate-200 rounded-xl p-3 text-center cursor-pointer hover:border-rose-400 transition" @click="simulateAIScan">
+                            <i class="fas fa-camera text-2xl text-slate-400 mb-1"></i>
+                            <p class="text-xs font-bold text-slate-600">กดเพื่ออัปโหลดรูปตุ่มหนอง ขี้ตา หรือเศษแผล</p>
+                            <p class="text-[9px] text-slate-400">ระบบคัดกรองอัจฉริยะจะสแกนและจัดกลุ่มความเร่งด่วนด่วนทันที</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ระบบสัญญาณไฟเตือน Red Flag Alert -->
+                <div v-if="activeSymptom" class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-left animate-bounce-short">
+                    <h3 class="font-bold text-sm text-slate-800 mb-2">สรุปผลการวิเคราะห์ระดับความเร่งด่วน:</h3>
+                    
+                    <div v-if="activeSymptom.severity === 'red'" class="bg-rose-50 border-l-4 border-rose-500 p-3 rounded-r-xl space-y-2">
+                        <div class="flex items-center space-x-2 text-rose-600 font-bold text-sm">
+                            <i class="fas fa-exclamation-triangle animate-pulse"></i>
+                            <span>สัญญาณไฟสีแดง: มีความเสี่ยงฉุกเฉินวิกฤตสูงมาก 🔴</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed">{{ activeSymptom.advice }}</p>
+                        <a href="tel:0891234567" class="block text-center bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold py-2.5 rounded-xl transition animate-pulse">
+                            <i class="fas fa-phone-alt"></i> โทรสายด่วนติดต่อคลินิก 24 ชม. ทันที
+                        </a>
+                    </div>
+
+                    <div v-else-if="activeSymptom.severity === 'yellow'" class="bg-amber-50 border-l-4 border-amber-500 p-3 rounded-r-xl space-y-2">
+                        <div class="flex items-center space-x-2 text-amber-700 font-bold text-sm">
+                            <i class="fas fa-info-circle"></i>
+                            <span>สัญญาณไฟสีเหลือง: เฝ้าระวังตัวและสังเกตอาการ 🟡</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed">{{ activeSymptom.advice }}</p>
+                    </div>
+
+                    <div v-else-if="activeSymptom.severity === 'green'" class="bg-emerald-50 border-l-4 border-emerald-500 p-3 rounded-r-xl space-y-2">
+                        <div class="flex items-center space-x-2 text-emerald-700 font-bold text-sm">
+                            <i class="fas fa-check-circle"></i>
+                            <span>สัญญาณไฟสีเขียว: สภาพร่างกายปกติ ดูแลปฐมพยาบาลได้เอง 🟢</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed">{{ activeSymptom.advice }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN 5: Knowledge Base (คลังความรู้โฉมใหม่ เป็นหมวดหมู่เข้าถึงง่าย) -->
+            <div v-show="currentTab === 'food'" class="space-y-4 animate-fade-in">
+                
+                <!-- หน้าหมวดหมู่ความรู้หลัก (สารบัญใหญ่) -->
+                <div v-if="selectedKnowledgeCategory === null" class="space-y-4">
+                    <div class="bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md text-left">
+                        <h2 class="font-bold text-lg">คลังความรู้อัจฉริยะ 📚</h2>
+                        <p class="text-xs text-emerald-50 mt-1">คู่มือโภชนาการ วิเคราะห์ภัยเงียบ และสารพิษที่ห้ามสตรีมสี่ขากลืนกินเด็ดขาดเพื่อความปลอดภัยสูงสุด</p>
+                    </div>
+
+                    <span class="text-xs font-bold text-slate-400 block text-left px-1">เลือกหัวเรื่องที่ต้องการศึกษาค้นหา:</span>
+                    
+                    <div class="grid grid-cols-1 gap-3 text-left">
+                        
+                        <!-- เมนูที่ 1: แมวกินอะไรได้บ้าง -->
+                        <div @click="openKnowledgeCategory('cat')" class="bg-white border border-slate-100 rounded-3xl p-4 shadow-xs hover:border-emerald-300 cursor-pointer transition flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-teal-50 flex items-center justify-center text-teal-600 text-2xl">
+                                🐱
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-sm text-slate-800">แมวกินอะไรได้บ้าง?</h3>
+                                <p class="text-[10px] text-slate-400 mt-0.5">สารอาหารจำเป็น พืชใบเขียวที่เป็นมิตร และลิสต์สิ่งที่เป็นพิษร้ายแรงต่อแมว</p>
+                            </div>
+                            <i class="fas fa-chevron-right text-slate-300 text-xs"></i>
+                        </div>
+
+                        <!-- เมนูที่ 2: สุนัขกินอะไรได้บ้าง -->
+                        <div @click="openKnowledgeCategory('dog')" class="bg-white border border-slate-100 rounded-3xl p-4 shadow-xs hover:border-emerald-300 cursor-pointer transition flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 text-2xl">
+                                🐶
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-sm text-slate-800">สุนัขกินอะไรได้บ้าง?</h3>
+                                <p class="text-[10px] text-slate-400 mt-0.5">ของว่างแสนโปรด คู่มือเนื้อสัตว์ปรุงสุกที่ปลอดภัย และสิ่งอันตรายขย้อนลำไส้</p>
+                            </div>
+                            <i class="fas fa-chevron-right text-slate-300 text-xs"></i>
+                        </div>
+
+                        <!-- เมนูที่ 3: ยาและพืชอันตรายระดับวิกฤต -->
+                        <div @click="openKnowledgeCategory('danger')" class="bg-white border border-slate-100 rounded-3xl p-4 shadow-xs hover:border-rose-300 cursor-pointer transition flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-600 text-2xl">
+                                🚫
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-sm text-slate-800">ยาและพืชพิษร้ายแรงระดับวิกฤต</h3>
+                                <p class="text-[10px] text-slate-400 mt-0.5">พืชประดับอันตรายใกล้ตัว เช่น ดอกลิลลี่ และพิษของยาพาราเซตามอลคน</p>
+                            </div>
+                            <i class="fas fa-chevron-right text-slate-300 text-xs"></i>
+                        </div>
+
+                        <!-- เพิ่มเมนูที่ 4 ใหม่: พฤติกรรมและภาษาทางกายของสัตว์เลี้ยง -->
+                        <div @click="openKnowledgeCategory('behavior')" class="bg-white border border-slate-100 rounded-3xl p-4 shadow-xs hover:border-indigo-300 cursor-pointer transition flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 text-2xl">
+                                🧠
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-sm text-slate-800">พฤติกรรมและภาษาทางกายของสัตว์เลี้ยง</h3>
+                                <p class="text-[10px] text-slate-400 mt-0.5">ถอดรหัสภาษากายสุนัขและแมว และไขความลับพฤติกรรมแปลกๆ ที่เจ้าของควรรู้</p>
+                            </div>
+                            <i class="fas fa-chevron-right text-slate-300 text-xs"></i>
+                        </div>
+
+                        <!-- เมนูที่ 5: สแกนดึงความรู้ AI -->
+                        <div @click="openKnowledgeCategory('ai_checker')" class="bg-indigo-950 border border-indigo-800 text-white rounded-3xl p-4 shadow-xs hover:border-indigo-600 cursor-pointer transition flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-indigo-900 flex items-center justify-center text-white text-2xl">
+                                🤖
+                            </div>
+                            <div class="flex-1 text-left">
+                                <h3 class="font-bold text-sm text-indigo-300 font-bold">ระบบวิเคราะห์ของกินอัจฉริยะด้วย AI</h3>
+                                <p class="text-[10px] text-indigo-200 mt-0.5">พิมพ์ค้นหาอาหาร พืช ดอกไม้ ยาชนิดใดๆ ในโลก เพื่อให้ Google Gemini วิเคราะห์ให้เรียลไทม์</p>
+                            </div>
+                            <i class="fas fa-chevron-right text-indigo-400 text-xs"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- หน้าย่อยแสดงรายละเอียดเนื้อหาตามแต่ละกลุ่มหัวข้อ -->
+                <div v-else class="space-y-4 text-left">
+                    <button @click="selectedKnowledgeCategory = null" class="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1.5 bg-emerald-50 px-3 py-1.5 rounded-xl transition">
+                        <i class="fas fa-chevron-left"></i> ย้อนกลับไปหน้าคลังความรู้หลัก
+                    </button>
+
+                    <div class="bg-white p-4 rounded-3xl shadow-sm border border-slate-100 space-y-4">
+                        <div class="border-b pb-2">
+                            <h3 class="text-base font-extrabold text-slate-800">
+                                {{ getCategoryTitle(selectedKnowledgeCategory) }}
+                            </h3>
+                            <p class="text-[11px] text-slate-400">บทเรียนสำคัญและข้อควรระวังเพื่อความปลอดภัยสูงสุดของลูกรักในบ้าน</p>
+                        </div>
+
+                        <!-- หากเป็นกลุ่มวิเคราะห์ความปลอดภัย AI -->
+                        <div v-if="selectedKnowledgeCategory === 'ai_checker'" class="space-y-3">
+                            <label class="block text-xs font-bold text-slate-600 mb-1">🔍 ป้อนชื่ออาหาร พืช ยา หรือของเหลวที่ต้องการตรวจ:</label>
+                            <div class="flex gap-2">
+                                <div class="relative flex-1 bg-slate-50 border rounded-xl px-2 py-1 flex items-center">
+                                    <i class="fas fa-search text-slate-400 ml-1 mr-2"></i>
+                                    <input 
+                                        type="text" 
+                                        v-model="foodQuery" 
+                                        @keyup.enter="checkFoodSafetyWithAI"
+                                        placeholder="เช่น ยาแก้แพ้คน, ต้นพลูด่าง, ช็อกโกแลต..." 
+                                        class="w-full text-xs bg-transparent p-1 outline-none"
+                                    >
+                                </div>
+                                <button 
+                                    @click="checkFoodSafetyWithAI"
+                                    :disabled="isFoodScanning"
+                                    class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1 shrink-0 transition shadow-xs"
+                                >
+                                    <i v-if="!isFoodScanning" class="fas fa-robot"></i>
+                                    <i v-else class="fas fa-spinner animate-spin"></i>
+                                    {{ isFoodScanning ? 'กำลังวิเคราะห์...' : 'ถามคุณหมอ AI' }}
+                                </button>
+                            </div>
+
+                            <!-- แสดงรายงานจาก Gemini AI -->
+                            <div v-if="aiFoodResult" class="bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-2 animate-bounce-short">
+                                <div class="flex justify-between items-start border-b pb-1">
+                                    <span class="font-extrabold text-slate-800">{{ aiFoodResult.name }}</span>
+                                    <span class="text-[9px] px-2 py-0.5 rounded-full font-bold" :class="getFoodBadgeClass(aiFoodResult.status)">
+                                        {{ aiFoodResult.statusText }}
+                                    </span>
+                                </div>
+                                <p class="text-slate-600 leading-relaxed whitespace-pre-line text-[11px]">{{ aiFoodResult.desc }}</p>
+                            </div>
+                        </div>
+
+                        <!-- กรณีแสดงข้อมูลสารานุกรมแบบปกติทั่วไป (Static Fallback Lists) รวมถึงหมวดพฤติกรรม -->
+                        <div v-else class="space-y-3">
+                            <div v-for="food in filteredKnowledgeDirectory" :key="food.name" class="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex justify-between items-start">
+                                <div class="space-y-1">
+                                    <div class="flex items-center space-x-1.5">
+                                        <span class="font-extrabold text-xs text-slate-800">{{ food.name }}</span>
+                                        <span class="text-[8px] px-1.5 py-0.5 rounded font-bold" :class="getFoodBadgeClass(food.status)">
+                                            {{ food.statusText }}
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">{{ food.desc }}</p>
+                                </div>
+                                <span class="text-lg shrink-0">
+                                    {{ food.status === 'danger' ? '🔴' : food.status === 'caution' ? '🟡' : '🟢' }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- POPUP MODAL: แก้ไขข้อมูลบัตรสัตว์เลี้ยงที่มีอยู่ -->
+        <div v-if="showEditPetModal" class="absolute inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl text-left space-y-4 max-h-[90%] overflow-y-auto">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="font-extrabold text-base text-slate-800"><i class="fas fa-edit text-rose-500 mr-1"></i> แก้ไขข้อมูลบัตรประจำตัว</h3>
+                    <button @click="showEditPetModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+                
+                <div class="space-y-3">
+                    <!-- อัปโหลดรูปภาพ -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">ภาพประจำตัวน้องหน้าตรง:</label>
+                        <input type="file" @change="onPhotoUploadForEditing" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100">
+                    </div>
+
+                    <!-- เลือกโทนสีของบัตร -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1.5">เลือกโทนสีของบัตรประจำตัว:</label>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button @click="editingPet.theme = 'pink'" :class="{'ring-2 ring-rose-500 border-transparent': editingPet.theme === 'pink'}" class="p-1.5 border rounded-xl text-[10px] font-bold text-slate-700 bg-pink-50 hover:bg-pink-100 transition flex flex-col items-center gap-0.5">
+                                <span class="w-3.5 h-3.5 rounded-full bg-pink-400"></span>
+                                ชมพู
+                            </button>
+                            <button @click="editingPet.theme = 'blue'" :class="{'ring-2 ring-indigo-500 border-transparent': editingPet.theme === 'blue'}" class="p-1.5 border rounded-xl text-[10px] font-bold text-slate-700 bg-sky-50 hover:bg-sky-100 transition flex flex-col items-center gap-0.5">
+                                <span class="w-3.5 h-3.5 rounded-full bg-sky-400"></span>
+                                ฟ้า
+                            </button>
+                            <button @click="editingPet.theme = 'green'" :class="{'ring-2 ring-emerald-600 border-transparent': editingPet.theme === 'green'}" class="p-1.5 border rounded-xl text-[10px] font-bold text-slate-700 bg-emerald-50 hover:bg-emerald-100 transition flex flex-col items-center gap-0.5">
+                                <span class="w-3.5 h-3.5 rounded-full bg-emerald-400"></span>
+                                มินต์
+                            </button>
+                            <button @click="editingPet.theme = 'orange'" :class="{'ring-2 ring-amber-600 border-transparent': editingPet.theme === 'orange'}" class="p-1.5 border rounded-xl text-[10px] font-bold text-slate-700 bg-amber-50 hover:bg-amber-100 transition flex flex-col items-center gap-0.5">
+                                <span class="w-3.5 h-3.5 rounded-full bg-amber-400"></span>
+                                ส้ม
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">ชื่อสัตว์เลี้ยง *</label>
+                            <input type="text" v-model="editingPet.name" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">สายพันธุ์ (Breed)</label>
+                            <input type="text" v-model="editingPet.breed" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">เพศ (Sex)</label>
+                            <select v-model="editingPet.gender" class="w-full text-xs border rounded-lg p-2 outline-none">
+                                <option value="Male ♂">ผู้ ♂</option>
+                                <option value="Female ♀">เมีย ♀</option>
+                                <option value="Unknown">ระบุไม่ได้</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">วันเกิด (D.O.B.)</label>
+                            <input type="date" v-model="editingPet.dob" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- AI Bio Generator Field (GEMINI POWERED) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-xs font-bold text-slate-500">ประวัติย่อ / ความตลกประจัญบาน (Bio):</label>
+                            <button 
+                                @click="generatePetBioWithAI" 
+                                :disabled="isBioLoading"
+                                class="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 bg-indigo-50 px-2 py-0.5 rounded transition"
+                            >
+                                <i v-if="!isBioLoading" class="fas fa-wand-magic-sparkles"></i>
+                                <i v-else class="fas fa-spinner animate-spin"></i>
+                                {{ isBioLoading ? 'กำลังเขียน...' : '🪄 AI ช่วยแต่งประวัติกวนๆ' }}
+                            </button>
+                        </div>
+                        <textarea 
+                            v-model="editingPet.bio" 
+                            placeholder="ระบุความซนหรือประวัติย่อของน้อง หรือคลิกขอพลัง AI ช่วยคิดได้ทันที!" 
+                            class="w-full text-xs border rounded-lg p-2 outline-none h-16 resize-none"
+                        ></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">ชื่อผู้ปกครอง (Parent)</label>
+                            <input type="text" v-model="editingPet.parent" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">เบอร์ฉุกเฉิน</label>
+                            <input type="tel" v-model="editingPet.phone" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 border-t pt-3">
+                    <button @click="randomizeInfoOfEditing" class="border border-slate-200 py-2 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 text-center">
+                        🎲 สุ่มข้อมูลใหม่
+                    </button>
+                    <button @click="showEditPetModal = false" class="bg-rose-500 hover:bg-rose-600 text-white py-2 px-3 rounded-xl text-xs font-bold text-center shadow-sm">
+                        💾 บันทึกการแก้ไข
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- POPUP MODAL: เพิ่มสัตว์เลี้ยงใหม่ -->
+        <div v-if="showAddPetModal" class="absolute inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl text-left space-y-4 max-h-[90%] overflow-y-auto animate-fade-in">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="font-extrabold text-base text-slate-800"><i class="fas fa-paw text-rose-500 mr-1"></i> เพิ่มสัตว์เลี้ยงใหม่เข้าระบบ</h3>
+                    <button @click="showAddPetModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+                
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">ชื่อสัตว์เลี้ยง *</label>
+                        <input type="text" v-model="newPetForm.name" placeholder="ชื่อเล่นน้อง" class="w-full text-xs border rounded-lg p-2 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">ประเภทสัตว์เลี้ยง *</label>
+                        <select v-model="newPetForm.type" class="w-full text-xs border rounded-lg p-2 outline-none">
+                            <option value="dog">สุนัข</option>
+                            <option value="cat">แมว</option>
+                            <option value="exotic">สัตว์เลี้ยงชนิดพิเศษ (Exotic)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">สายพันธุ์ (Breed)</label>
+                        <input type="text" v-model="newPetForm.breed" placeholder="เช่น เปอร์เซีย, ไทยผสม" class="w-full text-xs border rounded-lg p-2 outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">เพศ (Sex)</label>
+                            <select v-model="newPetForm.gender" class="w-full text-xs border rounded-lg p-2 outline-none">
+                                <option value="Male ♂">ผู้ ♂</option>
+                                <option value="Female ♀">เมีย ♀</option>
+                                <option value="Unknown">ไม่ระบุ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">วันเกิด</label>
+                            <input type="date" v-model="newPetForm.dob" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">ผู้ปกครอง</label>
+                            <input type="text" v-model="newPetForm.parent" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">เบอร์ติดต่อฉุกเฉิน</label>
+                            <input type="tel" v-model="newPetForm.phone" placeholder="089-XXXXXXX" class="w-full text-xs border rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 border-t pt-3">
+                    <button @click="showAddPetModal = false" class="border py-2 px-3 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50 text-center">
+                        ยกเลิก
+                    </button>
+                    <button @click="submitAddPet" class="bg-rose-500 hover:bg-rose-600 text-white py-2 px-3 rounded-xl text-xs font-bold text-center shadow-sm">
+                        เพิ่มสัตว์เลี้ยง
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation Bar (แท็บจัดเรียงลำดับใหม่ตามสั่ง) -->
+        <nav class="absolute bottom-0 inset-x-0 bg-white border-t border-slate-100 flex justify-around py-2 px-1 z-30 shadow-[0_-5px_15px_-3px_rgba(0,0,0,0.05)] rounded-t-3xl text-slate-400">
+            <button @click="currentTab = 'idcard'" class="flex flex-col items-center flex-1 transition" :class="currentTab === 'idcard' ? 'text-rose-500 font-bold scale-105' : 'text-slate-400 hover:text-rose-400'">
+                <i class="fas fa-id-card text-base mb-0.5"></i>
+                <span class="text-[9px]">บัตรประจำตัว</span>
+            </button>
+            <button @click="currentTab = 'health'" class="flex flex-col items-center flex-1 transition" :class="currentTab === 'health' ? 'text-rose-500 font-bold scale-105' : 'text-slate-400 hover:text-rose-400'">
+                <i class="fas fa-file-medical text-base mb-0.5"></i>
+                <span class="text-[9px]">สุขภาพ</span>
+            </button>
+            <!-- สลับเอาค่าใช้จ่ายมาลำดับสาม -->
+            <button @click="currentTab = 'expenses'" class="flex flex-col items-center flex-1 transition" :class="currentTab === 'expenses' ? 'text-rose-500 font-bold scale-105' : 'text-slate-400 hover:text-rose-400'">
+                <i class="fas fa-wallet text-base mb-0.5"></i>
+                <span class="text-[9px]">ค่าใช้จ่าย</span>
+            </button>
+            <button @click="currentTab = 'symptoms'" class="flex flex-col items-center flex-1 transition" :class="currentTab === 'symptoms' ? 'text-rose-500 font-bold scale-105' : 'text-slate-400 hover:text-rose-400'">
+                <i class="fas fa-heartbeat text-base mb-0.5"></i>
+                <span class="text-[9px]">ตรวจอาการ</span>
+            </button>
+            <button @click="currentTab = 'food'" class="flex flex-col items-center flex-1 transition" :class="currentTab === 'food' ? 'text-rose-500 font-bold scale-105' : 'text-slate-400 hover:text-rose-400'">
+                <i class="fas fa-book-open text-base mb-0.5"></i>
+                <span class="text-[9px]">คลังความรู้</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Script ควบคุมระบบ Vue Application และการทำงานร่วมกับปัญญาประดิษฐ์ Gemini API -->
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                // สำหรับใช้เรียกเชื่อมต่อ Gemini API (หากปล่อยว่างระบบจะสลับใช้ Simulation ไหลลื่นแบบไม่มี Error)
+                const apiKey = ""; 
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const currentTab = ref('idcard');
+                const healthSubTab = ref('vaccine');
+                const selectedPart = ref('');
+                const activeSymptom = ref(null);
+                
+                const showNotificationLog = ref(false);
+
+                // สำหรับบันทึกประวัติสุขภาพใหม่
+                const newRecordType = ref('vaccine');
+                const newRecord = ref({
+                    vaccineName: '',
+                    vaccineDate: '',
+                    vaccineNextDate: '',
+                    treatTitle: '',
+                    treatDesc: '',
+                    treatDate: '',
+                    treatClinic: ''
+                });
+
+                // การควบคุมโมดอลแก้ไขข้อมูลสัตว์เลี้ยง
+                const showEditPetModal = ref(false);
+                const editingPet = ref(null);
+
+                // ระบบควบคุม Modal การเพิ่มสัตว์เลี้ยงใหม่
+                const showAddPetModal = ref(false);
+                const newPetForm = ref({
+                    name: '',
+                    type: 'dog',
+                    breed: '',
+                    gender: 'Male ♂',
+                    dob: new Date().toISOString().split('T')[0],
+                    parent: 'คุณแม่อภิญญา',
+                    phone: '089-123-4567'
+                });
+
+                // ระบบ In-App Toast
+                const toast = ref({
+                    show: false,
+                    message: '',
+                    type: 'success'
+                });
+
+                const triggerToast = (msg, type = 'success') => {
+                    toast.value.message = msg;
+                    toast.value.type = type;
+                    toast.value.show = true;
+                    setTimeout(() => {
+                        toast.value.show = false;
+                    }, 4000);
+                };
+
+                // ชุดข้อมูลหลักของ สัตว์เลี้ยงหลายตัว (Multi-Pet Database Architecture)
+                const pets = ref([
+                    {
+                        id: 'pet-1',
+                        name: 'น้อนมั่งมีมีศรีสุข',
+                        breed: 'โกลเด้น รีทรีฟเวอร์',
+                        gender: 'Male ♂',
+                        dob: '2022-04-12',
+                        parent: 'คุณแม่อภิญญา',
+                        phone: '089-123-4567',
+                        photo: '',
+                        theme: 'pink',
+                        bio: 'สุนัขบ้าพลังผู้ชอบสวมวิญญาณเป็นหน่วยรักษาความปลอดภัยประจำตู้เย็น ตื่นตัว 24 ชั่วโมงเมื่อได้ยินเสียงเปิดซองขนม',
+                        healthRecords: {
+                            vaccines: [
+                                { id: 101, name: 'วัคซีนพิษสุนัขบ้า (Rabies)', date: '2025-07-15', nextDate: '2026-07-15' },
+                                { id: 102, name: 'วัคซีนรวมสุนัข 5 โรคหลัก', date: '2025-07-28', nextDate: '2026-07-28' },
+                                { id: 103, name: 'หยดเห็บหมัดรอบ 3 เดือน (Bravecto)', date: '2026-05-10', nextDate: '2026-08-10' }
+                            ],
+                            treatments: [
+                                { id: 201, title: 'มีอาการกระเพาะอักเสบ ท้องเสียรุนแรง', date: '2026-03-12', desc: 'มีอาการถ่ายเหลวเป็นน้ำ ซึม หมอฉีดยาลดการบีบตัวของลำไส้ไป 1 เข็ม และสั่งยาผงผสมเกลือแร่ให้กินประคองอาการ 3 วัน', vet: 'สพ.ญ. วรัญญา', clinic: 'รพ.สัตว์มหาชัย' },
+                                { id: 202, title: 'ขูดหินปูนและตรวจเช็กช่องปากประจำปี', date: '2025-11-20', desc: 'วางยาสลบเพื่อขูดคราบหินปูน มีการถอนฟันน้ำนมที่ค้างอยู่ 1 ซี่ ไม่มีภาวะเหงือกอักเสบแทรกซ้อน', vet: 'น.สพ. ธีระศักดิ์', clinic: 'คลินิกเพื่อนรักสัตว์เลี้ยง' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 'pet-2',
+                        name: 'เฉาก๊วยหมื่นล้าน',
+                        breed: 'สก็อตติช โฟลด์',
+                        gender: 'Female ♀',
+                        dob: '2024-05-18',
+                        parent: 'คุณแม่อภิญญา',
+                        phone: '089-123-4567',
+                        photo: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=150',
+                        theme: 'blue',
+                        bio: 'แมวมาเฟียหน้านิ่งที่ใช้ชีวิตส่วนใหญ่ไปกับการนอนทับคีย์บอร์ดคอมพิวเตอร์ และมองมนุษย์ด้วยสายตาสุดตัดสิน',
+                        healthRecords: {
+                            vaccines: [
+                                { id: 104, name: 'วัคซีนรวมในแมว 4 โรค', date: '2025-09-10', nextDate: '2026-09-10' },
+                                { id: 105, name: 'วัคซีนลิวคีเมียชนิดปลอดภัย (FeLV)', date: '2025-10-02', nextDate: '2026-10-02' }
+                            ],
+                            treatments: [
+                                { id: 203, title: 'ฉีดยาปฏิชีวนะคออักเสบ ไอเรื้อรัง', date: '2026-01-15', desc: 'มีเสมหะและไอรุนแรง คุณหมอฉีดยาแก้อักเสบและจ่ายยาละลายเสมหะให้ทานต่อเนื่อง 5 วัน', vet: 'สพ.ญ. นลินี', clinic: 'พญาไทสัตวแพทย์' }
+                            ]
+                        }
+                    }
+                ]);
+
+                // ID สัตว์เลี้ยงที่ถูกเลือกปัจจุบันสำหรับข้อมูลประวัติสุขภาพ/ค่าใช้จ่าย
+                const activePetId = ref('pet-1');
+
+                // Computed สำหรับเรียกใช้สัตว์เลี้ยงตัวที่แอคทีฟ
+                const activePet = computed(() => {
+                    return pets.value.find(p => p.id === activePetId.value) || pets.value[0];
+                });
+
+                // การสลับ Active Pet ประธานระบบสลับโปรไฟล์หลัก
+                const setActivePet = (pet) => {
+                    activePetId.value = pet.id;
+                    triggerToast(`สลับใช้งานหน้าต่างประวัติหลักไปที่น้อง "${pet.name}" เรียบร้อย! 🐾`, 'success');
+                };
+
+                // รายการแจ้งเตือนสำคัญของสัตว์เลี้ยง (Reminders)
+                const reminders = ref([
+                    { id: 1, title: 'ฉีดวัคซีนป้องกันไข้หัดสุนัขรอบประจำปี', due_date: '2026-07-28', icon: 'fa-syringe' },
+                    { id: 2, title: 'กินยาดักพยาธิหนอนหัวใจ (NexGard)', due_date: '2026-08-01', icon: 'fa-pills' },
+                    { id: 3, title: 'หมอนัดหยоดยาป้องกันเห็บหมัด', due_date: '2026-07-20', icon: 'fa-droplets' }
+                ]);
+
+                // โครงสร้างประวัติค่าใช้จ่ายส่วนกลางสะสมระดับราก (Unified Household Core Expenses)
+                const expenses = ref([
+                    { id: 301, petId: 'pet-1', category: 'food', amount: 1250, desc: 'อาหารเม็ดสูตรแซลมอน 3Kg', date: '2026-07-02' },
+                    { id: 302, petId: 'pet-1', category: 'medical', amount: 800, desc: 'หยดยาเห็บหมัดและตรวจสุขภาพ', date: '2026-07-05' },
+                    { id: 303, petId: 'all', category: 'toy', amount: 350, desc: 'บอลยางบีบมีเสียงหนึบหนับ', date: '2026-07-08' },
+                    { id: 304, petId: 'pet-2', category: 'food', amount: 480, desc: 'ปลาทูน่ากระป๋องพรีเมียม', date: '2026-07-04' },
+                    { id: 305, petId: 'pet-2', category: 'toy', amount: 950, desc: 'คอนโดแมวไม้สนขนาดเล็ก', date: '2026-07-09' }
+                ]);
+
+                // รายชื่อประเภทของค่าใช้จ่าย (Expense Categories)
+                const expenseCategories = [
+                    { id: 'food', name: 'อาหาร/ขนม', color: 'bg-emerald-500', text: 'text-emerald-500' },
+                    { id: 'medical', name: 'ค่ารักษา/ยา', color: 'bg-rose-500', text: 'text-rose-500' },
+                    { id: 'toy', name: 'ของใช้/ของเล่น', color: 'bg-amber-500', text: 'text-amber-500' },
+                    { id: 'grooming', name: 'อาบน้ำ/ตัดขน', color: 'bg-sky-500', text: 'text-sky-500' },
+                    { id: 'other', name: 'อื่นๆ', color: 'bg-slate-500', text: 'text-slate-500' }
+                ];
+
+                // ฟอร์มค่าใช้จ่ายชั่วคราว
+                const newExpense = ref({
+                    desc: '',
+                    amount: '',
+                    category: 'food',
+                    petId: 'all',
+                    date: new Date().toISOString().split('T')[0]
+                });
+
+                // รายการประเมินอาการโรค (Symptom Tree Data)
+                const symptomsList = {
+                    head: [
+                        { name: 'มีขี้ตาข้นเหลือง/เขียว', severity: 'yellow', advice: 'มีโอกาสติดเชื้อแบคทีเรียหรือระคายเคืองตาอย่างรุนแรง แนะนำให้ใช้สำลีเปียกเช็ดและสังเกตอาการ 24 ชม. หากตาหรี่ลงควรพบแพทย์' },
+                        { name: 'เหงือกเปลี่ยนเป็นสีซีด หรือสีม่วง', severity: 'red', advice: 'เกิดสภาวะขาดออกซิเจนเฉียบพลัน หรือช็อกร้ายแรง อาจส่งผลร้ายถึงชีวิต ควรรีบนำส่งโรงพยาบาลสัตว์ทันที' },
+                        { name: 'มีสะเก็ดรังแคที่หูและคันมาก', severity: 'green', advice: 'อาการเบื้องต้นของไรหูหรือเชื้อรา คอยทำความสะอาดเช็ดใบหูด้วยน้ำยาเฉพาะและทายาแก้คันได้เองที่บ้าน' }
+                    ],
+                    skin: [
+                        { name: 'ผิวหนังแดงบวม มีตุ่มหนองบวมพุพอง', severity: 'yellow', advice: 'มีภาวะผิวหนังอักเสบเฉียบพลัน (Hot Spot) แนะนำให้โกนขนบริเวณรอบๆ พ่นสเปรย์ฆ่าเชื้อ หากไม่ยุบใน 2 วันควรไปพบสัตวแพทย์' },
+                        { name: 'เลือดไหลออกจากแผลสดไม่ยอมหยุด', severity: 'red', advice: 'เส้นเลือดใหญ่ฉีกขาดหรือกลไกห้ามเลือดบกพร่อง ใช้ผ้าสะอาดกดห้ามเลือดไว้แน่นๆ ทันทีและรีบพาส่งคลินิกฉุกเฉิน' },
+                        { name: 'มีอาการคันตามข้อพับเล็กน้อย', severity: 'green', advice: 'อาจเกิดจากภูมิแพ้ผิวหนังเบื้องต้นหรือความชื้น อาบน้ำด้วยแชมพูสูตรอ่อนโยนและเป่าขนให้แห้งสนิทเพื่อป้องกันเชื้อรา' }
+                    ],
+                    internal: [
+                        { name: 'ขับถ่ายออกมามีเลือดสดปนกลิ่นเหม็นคาวรุนแรง', severity: 'red', advice: 'มีโอกาสติดโรคหัดสุนัข/ลำไส้อักเสบติดต่อร้ายแรง อาการคุกคามชีวิต งดน้ำงดอาหารและรีบพบนายสัตวแพทย์ด่วนที่สุด' },
+                        { name: 'อ้วกเป็นฟองสีเหลืองหรือเศษอาหาร 1-2 ครั้ง', severity: 'yellow', advice: 'ท้องว่างจัดหรือมีอาการเมารถ/อาหารย่อยยาก ให้สังเกตพฤติกรรม หากยังร่าเริงดีและทานต่อได้ให้เฝ้าระวัง' }
+                    ],
+                    behavior: [
+                        { name: 'ชักเกร็ง น้ำลายฟูมปาก', severity: 'red', advice: 'ระบบประสาทมีปัญหาเฉียบพลันหรือได้รับสารพิษร้ายแรง ป้องกันไม่ให้น้องกัดลิ้นหรือชนของแข็ง และรีบส่งตัวถึงมือหมอทันที' },
+                        { name: 'ซึม ไม่กินอาหารเกิน 24 ชั่วโมง', severity: 'yellow', advice: 'แสดงว่ามีไข้ สูญเสียสมดุลพลังงานภายในหรือมีไข้เห็บ ควรรีบนำส่งแพทย์ตรวจเลือดเพื่อหาสาเหตุที่แท้จริง' }
+                    ]
+                };
+
+                // คลังสารานุกรมสิ่งต้องห้ามและของกินยอดนิยม รวมถึงข้อมูลภาษาทางกายและพฤติกรรม
+                const foodDirectory = ref([
+                    // หมวดแมว (Cat Category)
+                    { name: 'หอมหัวใหญ่และกระเทียม (สำหรับแมว)', status: 'danger', statusText: 'ห้ามกินเด็ดขาด 🔴', type: 'cat', desc: 'สาร Thiosulfate ทำลายเม็ดเลือดแดงของแมวอย่างรุนแรง ส่งผลให้เกิดภาวะโลหิตจาง หายใจหอบ และซึมจัด' },
+                    { name: 'นมวัวแปรรูปทั่วไป (สำหรับแมว)', status: 'caution', statusText: 'ควรระวังเป็นพิเศษ 🟡', type: 'cat', desc: 'แมวส่วนใหญ่ไม่มีเอนไซม์ย่อยแลคโตสในนมวัวส่งผลให้เกิดอาการ ท้องอืด อาเจียน และท้องเสียถ่ายเหลว' },
+                    { name: 'ต้นข้าวสาลีอ่อน / ต้นตำแยแมว', status: 'safe', statusText: 'ปลอดภัยดี 🟢', type: 'cat', desc: 'พืชสมุนไพรชั้นยอด ช่วยปรับสมดุลขับถ่าย สำรอกก้อนขนสะสม และมอบความสุขผ่อนคลาย' },
+                    
+                    // หมวดสุนัข (Dog Category)
+                    { name: 'ช็อกโกแลตเข้มข้น (Chocolate)', status: 'danger', statusText: 'ห้ามกินเด็ดขาด 🔴', type: 'dog', desc: 'มีสาร Theobromine ที่กระตุ้นระบบประสาทและส่งผลให้หัวใจสุนัขเต้นผิดจังหวะ ชักเกร็ง อันตรายถึงชีวิต' },
+                    { name: 'องุ่นและลูกเกดสด (Grapes)', status: 'danger', statusText: 'ห้ามกินเด็ดขาด 🔴', type: 'dog', desc: 'ทำให้เกิดสภาวะไตวายเฉียบพลันแบบเฉียบพลันในสุนัข แม้จะกลืนไปเพียงไม่กี่เมล็ดก็ตาม' },
+                    { name: 'เนื้ออกไก่ต้มสุกไร้กระดูกไร้แป้ง', status: 'safe', statusText: 'ปลอดภัยดี 🟢', type: 'dog', desc: 'แหล่งโปรตีนชั้นยอด ย่อยง่ายและช่วยเสริมสร้างกล้ามเนื้อ โดยห้ามปรุงรสเค็มเด็ดขาด' },
+                    
+                    // หมวดยาและสารเคมีมีพิษ (Severe Toxicity Category)
+                    { name: 'ดอกลิลลี่แสนสวย (Lily)', status: 'danger', statusText: 'มีพิษร้ายแรงวิกฤต 🔴', type: 'danger', desc: 'เป็นพิษระดับสูงสุดต่อแมว เพียงละอองเกสรสัมผัสขนหรือกลืนกินใบเล็กน้อยก็ไตวายวายเฉียบพลันภายใน 24 ชม.' },
+                    { name: 'ยาพาราเซตามอลคน (Paracetamol)', status: 'danger', statusText: 'มีพิษร้ายแรงวิกฤต 🔴', type: 'danger', desc: 'ยาพาราของมนุษย์เพียง 1 เม็ด ทำลายเซลล์ตับและทำให้เลือดในร่างกายสุนัขและแมวสูญเสียสภาวะลำเลียงออกซิเจน ส่งผลให้ใบหน้าตาบวม และเสียชีวิตอย่างรวดเร็ว' },
+                    { name: 'ต้นบอนสี หรือ สาวน้อยประแป้ง', status: 'caution', statusText: 'ควรระวัง 🟡', type: 'danger', desc: 'มีสารแคลเซียมออกซาเลตผลึกรูปเข็ม หากสัตว์เลี้ยงไปกัดเคี้ยวจะพอง บวมน้ำลายฟูม อุดกั้นทางเดินหายใจ' },
+
+                    // หมวดพฤติกรรมและภาษาทางกาย (Behavior Decoder Category - NEW ADDITION)
+                    { name: 'แมว: หางตั้งตรงแต่ปลายงอเล็กน้อย', status: 'safe', statusText: 'อารมณ์ดีทักทาย 🟢', type: 'behavior', desc: 'แสดงถึงความมั่นใจ ความสุข และกำลังเข้ามารับการทักทายด้วยความรัก เป็นช่วงเวลาดีที่จะลูบหัวหยอกเล่น' },
+                    { name: 'แมว: หางสะบัดหรือตีพื้นไปมาอย่างแรง', status: 'danger', statusText: 'กำลังหงุดหงิด/โมโห 🔴', type: 'behavior', desc: 'สัญญานเตือนภัยสีแดงว่าแมวกำลังตึงเครียด หวาดกลัว หรือโกรธ ควรหยุดจับต้องตัวน้องชั่วคราวเพื่อเลี่ยงการโดนข่วน' },
+                    { name: 'สุนัข: หมอบก้นโด่ง (Play Bow)', status: 'safe', statusText: 'ชวนเล่นสนุก 🟢', type: 'behavior', desc: 'ท่าทางสากลของสุนัขเพื่อเชื้อเชิญให้เจ้าของหรือเพื่อนหมาเล่นกัน เป็นการแสดงความเป็นมิตรร้อยเปอร์เซ็นต์' },
+                    { name: 'สุนัข: หาวนอกเวลานอน (หาวบ่อยเวลากดดัน)', status: 'caution', statusText: 'สัญญาณลดความเครียด 🟡', type: 'behavior', desc: 'เป็น Calming Signal หรือการสะกดอารมณ์ตัวเองเพื่อส่งสัญญาณเตือนว่ากำลังเครียดและพยายามปลอบใจตนเองให้สงบลง' },
+                    { name: 'ทำไมแมวชอบมานอนทับคีย์บอร์ด?', status: 'safe', statusText: 'ความเชื่อยอดฮิต 🟢', type: 'behavior', desc: 'เพราะคีย์บอร์ดมีความร้อนจากคอมพิวเตอร์ และแมวต้องการดึงความสนใจจากคุณ รวมถึงอยากมีส่วนร่วมในกิจกรรมของคุณด้วย' },
+                    { name: 'ทำไมสุนัขชอบกินหญ้า?', status: 'caution', statusText: 'ไขข้อข้องใจ 🟡', type: 'behavior', desc: 'ส่วนใหญ่สุนัขกินเพื่อช่วยปรับสมดุลกรดในกระเพาะอาหาร หรือเพื่อขับพยาธิ/ระบายขน บางตัวอาจแค่ชอบเคี้ยวหญ้าหวานเล่น' },
+                    { name: 'ทำไมแมวชอบกอดหน้าแล้วใช้ตีนหลังถีบ?', status: 'caution', statusText: 'สัญชาตญาณนักล่า 🟡', type: 'behavior', desc: 'การจับเหยื่อและถีบ (Bunny Kicks) เป็นสัญชาตญาณการล่าหรือการต่อสู้เพื่อป้องกันตัว ถ้าเล่นแรงเกินไปควรงดเว้นใช้มือและสลับมาใช้ของเล่นแทน' }
+                ]);
+
+                // AI STATES & CONTROLLERS (GEMINI ENGINE)
+                const foodQuery = ref('');
+                const isFoodScanning = ref(false);
+                const aiFoodResult = ref(null);
+
+                const aiVetQuery = ref('');
+                const isAiVetLoading = ref(false);
+                const aiVetResponse = ref(null);
+
+                const isBioLoading = ref(false);
+                const isOcrScanning = ref(false);
+
+                // คลังความรู้ สารบัญหมวดหมู่ควบคุม
+                const selectedKnowledgeCategory = ref(null); // 'cat', 'dog', 'danger', 'behavior', 'ai_checker'
+
+                const openKnowledgeCategory = (category) => {
+                    selectedKnowledgeCategory.value = category;
+                    aiFoodResult.value = null; 
+                    foodQuery.value = '';
+                };
+
+                const getCategoryTitle = (category) => {
+                    if (category === 'cat') return '🐱 โภชนาการและข้อควรระวังสำหรับแมว';
+                    if (category === 'dog') return '🐶 โภชนาการที่ปลอดภัยสำหรับสุนัข';
+                    if (category === 'danger') return '🚫 บัญชีพืชประดับและเวชภัณฑ์ที่เป็นพิษ';
+                    if (category === 'behavior') return '🧠 แปลภาษาทางกายและไขพฤติกรรมสัตว์เลี้ยง';
+                    if (category === 'ai_checker') return '🤖 ค้นหาอาหารอัจฉริยะด้วยสมอง AI';
+                    return 'คลังความรู้สะสม';
+                };
+
+                // ดึงข้อมูลสารานุกรมตามหมวดหมู่ที่กดเลือก
+                const filteredKnowledgeDirectory = computed(() => {
+                    if (!selectedKnowledgeCategory.value) return [];
+                    return foodDirectory.value.filter(item => item.type === selectedKnowledgeCategory.value);
+                });
+
+                // Helper: Exponential Backoff Fetch for Gemini API
+                const fetchWithRetry = async (url, options, retries = 3, delay = 1000) => {
+                    try {
+                        const response = await fetch(url, options);
+                        if (!response.ok) {
+                            if (response.status === 429 && retries > 0) {
+                                await new Promise(resolve => setTimeout(resolve, delay));
+                                return fetchWithRetry(url, options, retries - 1, delay * 2);
+                            }
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response;
+                    } catch (error) {
+                        if (retries > 0) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            return fetchWithRetry(url, options, retries - 1, delay * 2);
+                        }
+                        throw error;
+                    }
+                };
+
+                // FEATURE 1: AI Food Safety Checker
+                const checkFoodSafetyWithAI = async () => {
+                    if (!foodQuery.value.trim()) {
+                        triggerToast('กรุณากรอกชื่ออาหารที่ต้องการตรวจสอบ', 'warning');
+                        return;
+                    }
+
+                    isFoodScanning.value = true;
+                    aiFoodResult.value = null;
+                    triggerToast(`กำลังวิเคราะห์ "${foodQuery.value}" โดย AI...`, 'info');
+
+                    // ระบบตรวจจับความพร้อมของ API Key
+                    if (!apiKey) {
+                        setTimeout(() => {
+                            // จำลองคำตอบปัญญาประดิษฐ์ (Mock response simulation)
+                            aiFoodResult.value = {
+                                name: foodQuery.value,
+                                status: "caution",
+                                statusText: "ควรหลีกเลี่ยงหรือเฝ้าระวัง 🟡",
+                                desc: `[ผลวิเคราะห์โดยเครื่องจำลองการประมวลผล] อาหารประเภท "${foodQuery.value}" เป็นข้อมูลที่มีสิทธิทำให้เกิดแก๊สในกระเพาะอาหารของสุนัขและแมวได้ในกรณีได้รับปริมาณเข้มข้น แนะนำให้งดหรือเลือกให้อาหารเฉพาะทางสำหรับสัตว์เลี้ยงเพื่อสุขอนามัยที่ดีที่สุด`
+                            };
+                            isFoodScanning.value = false;
+                            triggerToast('วิเคราะห์เสร็จสิ้นโดยระบบจำลอง AI (Mockup Mode)', 'success');
+                        }, 1500);
+                        return;
+                    }
+
+                    const systemPrompt = `You are a world-class veterinary toxicologist. Analyze if the requested food item is safe for dogs and cats.
+                    You MUST respond strictly in a valid JSON format matching this schema:
+                    {
+                      "name": "Food name in Thai",
+                      "status": "danger" | "caution" | "safe",
+                      "statusText": "ห้ามทานเด็ดขาด" | "ทานได้แต่ต้องระวัง" | "ทานได้ปลอดภัย",
+                      "desc": "Detailed explanation in Thai, specifying mechanisms of toxicity, safe dosage, symptoms of emergency, and safe alternatives."
+                    }`;
+
+                    const userQuery = `Analyze toxicity for: "${foodQuery.value}"`;
+
+                    const payload = {
+                        contents: [{ parts: [{ text: userQuery }] }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    name: { type: "STRING" },
+                                    status: { type: "STRING", enum: ["danger", "caution", "safe"] },
+                                    statusText: { type: "STRING" },
+                                    desc: { type: "STRING" }
+                                },
+                                required: ["name", "status", "statusText", "desc"]
+                            }
+                        },
+                        systemInstruction: {
+                            parts: [{ text: systemPrompt }]
+                        }
+                    };
+
+                    try {
+                        const res = await fetchWithRetry(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        const result = await res.json();
+                        const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (jsonText) {
+                            aiFoodResult.value = JSON.parse(jsonText);
+                            triggerToast('วิเคราะห์เสร็จสิ้นโดย AI อัจฉริยะ!', 'success');
+                        } else {
+                            throw new Error("No text returned from Gemini");
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        triggerToast('สแกนล้มเหลวชั่วคราว หรือคีย์ API เกินขีดจำกัด', 'warning');
+                    } finally {
+                        isFoodScanning.value = false;
+                    }
+                };
+
+                // FEATURE 2: AI Vet Consultation
+                const askAiVet = async () => {
+                    if (!aiVetQuery.value.trim()) {
+                        triggerToast('กรุณาระบุอาการป่วยของน้องก่อนส่งคำถาม', 'warning');
+                        return;
+                    }
+
+                    isAiVetLoading.value = true;
+                    aiVetResponse.value = null;
+                    triggerToast(`คุณหมอ AI กำลังวินิจฉัยอาการของ ${activePet.value.name}...`, 'info');
+
+                    if (!apiKey) {
+                        setTimeout(() => {
+                            aiVetResponse.value = `**ระดับความเร่งด่วน:** 🟡 สีเหลือง (เฝ้าระวังตัว)
+                            
+                            **สาเหตุที่เป็นไปได้จากอาการ:** จากกรณีที่คุณระบุว่า "${aiVetQuery.value}" สัตว์เลี้ยงอาจพบภาวะกลืนวัตถุผิดปกติ ท้องอืด หรือเริ่มมีการระคายเคืองในระบบทางเดินอาหารส่วนต้น
+                            
+                            **ขั้นตอนการดูแลปฐมพยาบาลเบื้องต้น (First-Aid):**
+                            1. จำกัดพื้นที่และเก็บของชิ้นเล็กๆ อื่นๆ ให้พ้นมือน้อง
+                            2. สังเกตพฤติกรรมการหายใจ ว่ามีอาการหอบ ลิ้นเริ่มเปลี่ยนสีซีดหรือม่วงหรือไม่
+                            3. คอยหยอดน้ำสะอาดปริมาณน้อยๆ เพื่อป้องกันสภาวะขาดน้ำจากการขย้อนอาเจียน
+                            
+                            *หมายเหตุ: คำวินิจฉัยนี้เป็นเพียงระบบประเมินเบื้องต้นโดยเครื่องจำลอง หากน้องซึมลงอย่างชัดเจนหรือพบปัญหาหายใจติดขัด ควรรีบนำส่งสัตวแพทย์เพื่อตรวจ x-ray ในโรงพยาบาลสัตว์ทันที*`;
+                            isAiVetLoading.value = false;
+                            triggerToast('ได้รับคำวินิจฉัยสำเร็จ (Mockup Mode)', 'success');
+                        }, 1800);
+                        return;
+                    }
+
+                    const systemPrompt = `You are a warm, extremely empathetic, and highly professional AI Veterinarian named 'หมอเลิฟเพ็ท' (Doctor LovePet).
+                    The user will describe medical or behavioral symptoms of their pet named "${activePet.value.name}".
+                    Provide a structured advisory in Thai.
+                    Categorize the emergency level using a traffic light system (🔴 Red/Dangerous, 🟡 Yellow/Watch, 🟢 Green/Safe) explicitly at the top.
+                    Structure your response using markdown with clear headings, bold text, and lists:
+                    - **ระดับความเร่งด่วน:** [สีแดง/สีเหลือง/สีเขียว] พร้อมคำอธิบายย่อ
+                    - **สาเหตุที่เป็นไปได้:** (ระบุสาเหตุทางคลินิกอย่างชัดเจนและเข้าใจง่าย)
+                    - **ขั้นตอนปฐมพยาบาลเบื้องต้น (First-Aid):** (ขั้นตอนที่เจ้าของสามารถทำได้ทันทีที่บ้านแบบสเต็ปบายสเต็ป)
+                    - **ข้อสังเกตเพื่อความปลอดภัยสูงสุด:** (ลักษณะเด่นที่หากพบ ต้องรีบนำส่งหมอทันที)
+                    Maintain an encouraging, caring tone but always remind them that this AI consultation does not replace actual physical vet diagnostic checkups.`;
+
+                    const payload = {
+                        contents: [{ parts: [{ text: aiVetQuery.value }] }],
+                        systemInstruction: {
+                            parts: [{ text: systemPrompt }]
+                        }
+                    };
+
+                    try {
+                        const res = await fetchWithRetry(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        const result = await res.json();
+                        const answer = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (answer) {
+                            aiVetResponse.value = answer;
+                            triggerToast('รับรายงานผลปฐมพยาบาลสำเร็จ!', 'success');
+                        } else {
+                            throw new Error("Empty response");
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        triggerToast('การสื่อสารล้มเหลว กรุณาลองใหม่อีกครั้ง', 'warning');
+                    } finally {
+                        isAiVetLoading.value = false;
+                    }
+                };
+
+                // FEATURE 3: AI Bio Generator
+                const generatePetBioWithAI = async () => {
+                    if (!editingPet.value) return;
+
+                    isBioLoading.value = true;
+                    triggerToast(`AI กำลังแต่งประวัติตลกๆ ของ ${editingPet.value.name}...`, 'info');
+
+                    if (!apiKey) {
+                        setTimeout(() => {
+                            const jokes = [
+                                'เป็นหน่วยงานประเมินความสูงของโซฟา และผู้เชี่ยวชาญการชิมทรายแมวระดับประเทศ',
+                                'สวมวิญญาณเป็นนาฬิกาปลุกเสียงดังกังวานตอนตีสามครึ่งของทุกวันเพื่อทวงแซลมอนเปียก',
+                                'เป็นสุนัขเฝ้าบ้านระดับเกียรตินิยมที่พร้อมวิ่งไปต้อนรับและกระดิกหางให้โจรผู้ร้ายด้วยความยินดี'
+                            ];
+                            editingPet.value.bio = jokes[Math.floor(Math.random() * jokes.length)];
+                            isBioLoading.value = false;
+                            triggerToast('แต่งประวัติกวนๆ โดยเครื่องจำลองเสร็จสิ้น!', 'success');
+                        }, 1200);
+                        return;
+                    }
+
+                    const systemPrompt = `You are a humorous, extremely creative pet copywriter. Create a single, funny, and loving 1-sentence bio or backstory (in Thai) for a pet ID card based on their details.
+                    Avoid dry formal text. Write like a cute, sassy pet owner who knows their pet's quirks (eating habits, attitude, sleep patterns).
+                    Keep it strictly under 120 characters to fit on a physical card!`;
+
+                    const userQuery = `Generate a 1-sentence funny Thai bio for a pet:
+                    Name: ${editingPet.value.name}
+                    Breed: ${editingPet.value.breed}
+                    Gender: ${editingPet.value.gender}`;
+
+                    const payload = {
+                        contents: [{ parts: [{ text: userQuery }] }],
+                        systemInstruction: {
+                            parts: [{ text: systemPrompt }]
+                        }
+                    };
+
+                    try {
+                        const res = await fetchWithRetry(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        const result = await res.json();
+                        const generatedBio = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (generatedBio) {
+                            editingPet.value.bio = generatedBio.trim().replace(/^"|"$/g, '');
+                            triggerToast('แต่งประวัติด้วย AI สำเร็จ!', 'success');
+                        } else {
+                            throw new Error("No text returned for bio");
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        triggerToast('AI แต่งประวัติล้มเหลว โปรดกรอกเองหรือสุ่มใหม่', 'warning');
+                    } finally {
+                        isBioLoading.value = false;
+                    }
+                };
+
+                // คำนวณปีอายุจริงๆ ของน้อง (แทนอายุคนเปรียบเทียบ)
+                const getActualAgeText = (pet) => {
+                    if (!pet.dob) return 'ไม่ระบุ';
+                    const birthDate = new Date(pet.dob);
+                    const today = new Date();
+                    let years = today.getFullYear() - birthDate.getFullYear();
+                    let months = today.getMonth() - birthDate.getMonth();
+                    
+                    if (months < 0 || (months === 0 && today.getDate() < birthDate.getDate())) {
+                        years--;
+                        months += 12;
+                    }
+                    if (years <= 0) {
+                        return `${months} เดือน`;
+                    }
+                    return `${years} ปี ${months > 0 ? months + ' เดือน' : ''}`;
+                };
+
+                // คำนวณเงินรวมค่าใช้จ่ายของบ้านทั้งหมด
+                const totalExpenses = computed(() => {
+                    return expenses.value.reduce((sum, item) => sum + Number(item.amount), 0);
+                });
+
+                const getPetName = (petId) => {
+                    if (petId === 'all') return 'ส่วนกลาง';
+                    const pet = pets.value.find(p => p.id === petId);
+                    return pet ? pet.name : 'ส่วนกลาง';
+                };
+
+                const getComputedRegCode = (pet) => {
+                    const year = new Date().getFullYear();
+                    const numericPart = pet.id.replace(/\D/g, '') || '999';
+                    const code = 184 + (Number(numericPart) % 1000);
+                    return `LP-${year}-${code}`;
+                };
+
+                const activeRemindersCount = computed(() => reminders.value.length);
+
+                const getPetThemeClass = (theme) => {
+                    if (theme === 'blue') return 'bg-gradient-to-br from-sky-100 via-sky-50 to-indigo-100 border-2 border-sky-300 text-indigo-950';
+                    if (theme === 'green') return 'bg-gradient-to-br from-emerald-50 via-emerald-100/50 to-teal-100 border-2 border-emerald-300 text-emerald-950';
+                    if (theme === 'orange') return 'bg-gradient-to-br from-amber-100 via-amber-50 to-amber-200/50 border-2 border-amber-300 text-amber-950';
+                    return 'bg-gradient-to-br from-pink-100 via-rose-50 to-rose-100 border-2 border-rose-300 text-rose-950';
+                };
+
+                const getPetThemeHeader = (theme) => {
+                    if (theme === 'blue') return 'text-indigo-600';
+                    if (theme === 'green') return 'text-emerald-700';
+                    if (theme === 'orange') return 'text-amber-800';
+                    return 'text-rose-600';
+                };
+
+                const getPetThemeText = (theme) => {
+                    if (theme === 'blue') return 'text-slate-800';
+                    if (theme === 'green') return 'text-emerald-950';
+                    if (theme === 'orange') return 'text-amber-950';
+                    return 'text-slate-800';
+                };
+
+                const getPetThemeSubtext = (theme) => {
+                    if (theme === 'blue') return 'text-sky-600/80';
+                    if (theme === 'green') return 'text-emerald-600/80';
+                    if (theme === 'orange') return 'text-amber-600/80';
+                    return 'text-rose-600/70';
+                };
+
+                const openEditPetModal = (pet) => {
+                    editingPet.value = pet;
+                    showEditPetModal.value = true;
+                };
+
+                const onPhotoUploadForEditing = (e) => {
+                    const file = e.target.files[0];
+                    if (file && editingPet.value) {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            editingPet.value.photo = event.target.result;
+                            triggerToast(`อัปเดตรูปของน้อง ${editingPet.value.name} แล้ว!`);
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                const randomizeInfoOfEditing = () => {
+                    if (!editingPet.value) return;
+                    const names = ['นำโชค', 'ถุงแป้ง', 'ไข่หวาน', 'ทองหยอด', 'กังฟู'];
+                    const breeds = ['ไซบีเรียน ฮัสกี้ 🐕', 'แมวส้มไทย 🐈', 'ชิวาวา 🐕', 'แมวบริติช ช็อตแฮร์ 🐈'];
+                    const parents = ['ป๊าสุดหล่อ', 'คุณแม่สุดเลิฟ', 'พี่เลี้ยงใจบุญ'];
+                    const themes = ['pink', 'blue', 'green', 'orange'];
+
+                    editingPet.value.name = names[Math.floor(Math.random() * names.length)];
+                    editingPet.value.breed = breeds[Math.floor(Math.random() * breeds.length)];
+                    editingPet.value.parent = parents[Math.floor(Math.random() * parents.length)];
+                    editingPet.value.theme = themes[Math.floor(Math.random() * themes.length)];
+                    editingPet.value.dob = `202${Math.floor(Math.random() * 5)}-0${Math.floor(Math.random() * 8) + 1}-12`;
+                    
+                    triggerToast(`จำลองสุ่มข้อมูลใหม่สำเร็จ!`);
+                };
+
+                const submitAddPet = () => {
+                    if (!newPetForm.value.name) {
+                        triggerToast('กรุณากรอกชื่อสัตว์เลี้ยงของคุณ', 'warning');
+                        return;
+                    }
+
+                    const newId = `pet-${Date.now()}`;
+                    const createdPet = {
+                        id: newId,
+                        name: newPetForm.value.name,
+                        breed: newPetForm.value.breed || 'ไทยผสม',
+                        gender: newPetForm.value.gender,
+                        dob: newPetForm.value.dob,
+                        parent: newPetForm.value.parent,
+                        phone: newPetForm.value.phone,
+                        photo: '',
+                        theme: 'pink',
+                        bio: 'สมาชิกร่วมบ้านแสนรัก ที่พกความน่ารักมาเต็มร้อยพร้อมรอยยิ้มอุ่นๆ เสมอ',
+                        healthRecords: {
+                            vaccines: [],
+                            treatments: []
+                        }
+                    };
+
+                    pets.value.push(createdPet);
+                    activePetId.value = newId;
+                    showAddPetModal.value = false;
+
+                    triggerToast(`ยินดีต้อนรับ "น้อง${newPetForm.value.name}" เข้าสู่บ้าน LOVEPET! ❤️`, 'success');
+
+                    newPetForm.value = {
+                        name: '',
+                        type: 'dog',
+                        breed: '',
+                        gender: 'Male ♂',
+                        dob: new Date().toISOString().split('T')[0],
+                        parent: 'คุณแม่อภิญญา',
+                        phone: '089-123-4567'
+                    };
+                };
+
+                const getCategoryPercentage = (catId) => {
+                    if (expenses.value.length === 0) return 0;
+                    const catSum = expenses.value
+                        .filter(item => item.category === catId)
+                        .reduce((sum, item) => sum + Number(item.amount), 0);
+                    return totalExpenses.value > 0 ? Math.round((catSum / totalExpenses.value) * 100) : 0;
+                };
+
+                const getCategoryColorClass = (catId) => {
+                    const matched = expenseCategories.find(c => c.id === catId);
+                    return matched ? `${matched.color} text-white` : 'bg-slate-100 text-slate-500';
+                };
+
+                const getCategoryIcon = (catId) => {
+                    switch (catId) {
+                        case 'food': return 'fa-utensils';
+                        case 'medical': return 'fa-prescription-bottle-medical';
+                        case 'toy': return 'fa-baseball';
+                        case 'grooming': return 'fa-scissors';
+                        default: return 'fa-coins';
+                    }
+                };
+
+                const getCategoryName = (catId) => {
+                    const matched = expenseCategories.find(c => c.id === catId);
+                    return matched ? matched.name : 'อื่นๆ';
+                };
+
+                const downloadCard = (pet) => {
+                    triggerToast(`กำลังเตรียมเรนเดอร์ภาพบัตรของ ${pet.name}...`, 'info');
+                    const element = document.getElementById(`petIdCard-${pet.id}`);
+                    if (!element) {
+                        triggerToast('เกิดข้อผิดพลาดในการหาองค์ประกอบบัตรประจำตัว', 'warning');
+                        return;
+                    }
+                    html2canvas(element, {
+                        scale: 3,
+                        useCORS: true,
+                        backgroundColor: null
+                    }).then(canvas => {
+                        const link = document.createElement('a');
+                        link.download = `${pet.name}_pet_id.png`;
+                        link.href = canvas.toDataURL();
+                        link.click();
+                        triggerToast(`ดาวน์โหลดไฟล์บัตรของ ${pet.name} เรียบร้อยแล้ว!`);
+                    }).catch(err => {
+                        triggerToast('ไม่สามารถเซฟภาพได้เนื่องจากขีดจำกัดสิทธิ์เว็บบราวเซอร์', 'warning');
+                    });
+                };
+
+                const saveHealthRecord = () => {
+                    if (newRecordType.value === 'vaccine') {
+                        if (!newRecord.value.vaccineName || !newRecord.value.vaccineDate) {
+                            triggerToast('กรุณากรอกชื่อวัคซีนและวันที่ตรวจ', 'warning');
+                            return;
+                        }
+                        activePet.value.healthRecords.vaccines.unshift({
+                            id: Date.now(),
+                            name: newRecord.value.vaccineName,
+                            date: newRecord.value.vaccineDate,
+                            nextDate: newRecord.value.vaccineNextDate || newRecord.value.vaccineDate
+                        });
+                        triggerToast(`เพิ่มประวัติการได้รับวัคซีนของ ${activePet.value.name} เรียบร้อยแล้ว!`);
+                        
+                        if (newRecord.value.vaccineNextDate) {
+                            reminders.value.push({
+                                id: Date.now(),
+                                title: `${activePet.value.name}: กำหนดรับวัคซีน ${newRecord.value.vaccineName}`,
+                                due_date: newRecord.value.vaccineNextDate,
+                                icon: 'fa-syringe'
+                            });
+                        }
+                    } else {
+                        if (!newRecord.value.treatTitle || !newRecord.value.treatDate) {
+                            triggerToast('กรุณากรอกประวัติรักษาและระบุวันรักษา', 'warning');
+                            return;
+                        }
+                        activePet.value.healthRecords.treatments.unshift({
+                            id: Date.now(),
+                            title: newRecord.value.treatTitle,
+                            date: newRecord.value.treatDate,
+                            desc: newRecord.value.treatDesc || 'ไม่ระบุคำสั่งรักษาพิเศษ',
+                            vet: 'สัตวแพทย์เวรประจำวัน',
+                            clinic: newRecord.value.treatClinic || 'สถานพยาบาลทั่วไป'
+                        });
+                        triggerToast(`บันทึกอาการป่วยของ ${activePet.value.name} เรียบร้อยแล้ว`);
+                    }
+                    newRecord.value = { vaccineName: '', vaccineDate: '', vaccineNextDate: '', treatTitle: '', treatDesc: '', treatDate: '', treatClinic: '' };
+                    healthSubTab.value = newRecordType.value;
+                };
+
+                const addExpense = () => {
+                    if (!newExpense.value.desc || !newExpense.value.amount) {
+                        triggerToast('กรุณากรอกรายละเอียดรายจ่ายและระบุยอดเงิน', 'warning');
+                        return;
+                    }
+                    expenses.value.unshift({
+                        id: Date.now(),
+                        category: newExpense.value.category,
+                        amount: Number(newExpense.value.amount),
+                        desc: newExpense.value.desc,
+                        petId: newExpense.value.petId,
+                        date: newExpense.value.date
+                    });
+                    triggerToast('บันทึกค่าใช้จ่ายรวมของครอบครัวเสร็จสิ้น');
+                    newExpense.value = { desc: '', amount: '', category: 'food', petId: 'all', date: new Date().toISOString().split('T')[0] };
+                };
+
+                const deleteExpense = (id) => {
+                    expenses.value = expenses.value.filter(exp => exp.id !== id);
+                    triggerToast('ลบประวัติรายการรายจ่ายออกแล้ว');
+                };
+
+                const isDateOverdue = (dateStr) => {
+                    if (!dateStr) return false;
+                    const checkDate = new Date(dateStr);
+                    const today = new Date();
+                    return checkDate <= today;
+                };
+
+                const selectBodyPart = (part) => {
+                    selectedPart.value = part;
+                    activeSymptom.value = null;
+                };
+
+                const getDotColor = (severity) => {
+                    if (severity === 'red') return 'bg-rose-500 shadow-md animate-ping';
+                    if (severity === 'yellow') return 'bg-amber-400';
+                    return 'bg-emerald-400';
+                };
+
+                const getFoodBadgeClass = (status) => {
+                    if (status === 'danger') return 'bg-rose-100 text-rose-800';
+                    if (status === 'caution') return 'bg-amber-100 text-amber-800';
+                    return 'bg-emerald-100 text-emerald-800';
+                };
+
+                const formatDate = (dateStr) => {
+                    if (!dateStr) return '';
+                    const parts = dateStr.split('-');
+                    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+                };
+
+                const formatMoney = (val) => {
+                    return Number(val).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+                };
+
+                const simulateAIScan = () => {
+                    triggerToast(`กล้อง AI ทำงาน: กำลังอัปโหลดภาพตุ่มผื่นแดงและสแกนอาการของ ${activePet.value.name}...`, 'info');
+                    setTimeout(() => {
+                        selectedPart.value = 'skin';
+                        activeSymptom.value = symptomsList.skin[0];
+                        triggerToast('AI ประเมินพบอาการตุ่มผิวหนังอักเสบแดง (Hotspot) ระดับความแรงสีเหลือง 🟡', 'success');
+                    }, 2500);
+                };
+
+                const simulateOCR = () => {
+                    isOcrScanning.value = true;
+                    triggerToast(`เริ่มการวิเคราะห์ใบเสร็จด้วยระบบ OCR...`, 'info');
+                    
+                    setTimeout(() => {
+                        isOcrScanning.value = false;
+                        
+                        const parsedItem = {
+                            desc: 'ค่าวัคซีนทางเลือก รพ.สัตว์บางนา',
+                            amount: 1150,
+                            category: 'medical',
+                            petId: activePetId.value,
+                            date: new Date().toISOString().split('T')[0]
+                        };
+                        
+                        expenses.value.unshift({
+                            id: Date.now(),
+                            category: parsedItem.category,
+                            amount: parsedItem.amount,
+                            desc: parsedItem.desc,
+                            petId: parsedItem.petId,
+                            date: parsedItem.date
+                        });
+
+                        triggerToast(`สแกนสำเร็จ! บันทึกยอด ฿${parsedItem.amount}.00 เข้าหมวดหมู่ค่ารักษาพยาบาลเรียบร้อย`, 'success');
+                    }, 3000);
+                };
+
+                return {
+                    currentTab,
+                    healthSubTab,
+                    pets,
+                    activePetId,
+                    activePet,
+                    setActivePet,
+                    reminders,
+                    expenses,
+                    expenseCategories,
+                    newExpense,
+                    symptomsList,
+                    selectedPart,
+                    activeSymptom,
+                    foodQuery,
+                    foodDirectory,
+                    isOcrScanning,
+                    showNotificationLog,
+                    toast,
+                    activeRemindersCount,
+                    totalExpenses,
+                    getPetName,
+                    selectBodyPart,
+                    getDotColor,
+                    getFoodBadgeClass,
+                    formatDate,
+                    formatMoney,
+                    simulateAIScan,
+                    simulateOCR,
+                    getCategoryPercentage,
+                    getCategoryColorClass,
+                    getCategoryIcon,
+                    getCategoryName,
+                    addExpense,
+                    deleteExpense,
+                    saveHealthRecord,
+                    isDateOverdue,
+                    newRecordType,
+                    newRecord,
+                    showAddPetModal,
+                    newPetForm,
+                    submitAddPet,
+
+                    showEditPetModal,
+                    editingPet,
+                    openEditPetModal,
+                    onPhotoUploadForEditing,
+                    randomizeInfoOfEditing,
+                    downloadCard,
+                    getPetThemeClass,
+                    getPetThemeHeader,
+                    getPetThemeText,
+                    getPetThemeSubtext,
+                    getComputedRegCode,
+                    getActualAgeText,
+
+                    // GEMINI STATES & CONTROLLER EXPORTS
+                    isFoodScanning,
+                    aiFoodResult,
+                    checkFoodSafetyWithAI,
+                    aiVetQuery,
+                    isAiVetLoading,
+                    aiVetResponse,
+                    askAiVet,
+                    isBioLoading,
+
+                    // KNOWLEDGE BASE VARIABLES
+                    selectedKnowledgeCategory,
+                    openKnowledgeCategory,
+                    getCategoryTitle,
+                    filteredKnowledgeDirectory,
+                    generatePetBioWithAI
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
